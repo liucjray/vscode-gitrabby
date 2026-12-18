@@ -1925,8 +1925,20 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         el.refsTree.innerHTML = html;
       }
 
-      function renderRowSvg(node, maxLanes, isMerge, isSelected, isHead) {
-        const svgWidth = Math.max(maxLanes, 1) * LANE_WIDTH + 10;
+      function computeRowLanes(node) {
+        let maxLane = node.lane || 0;
+        for (const inc of node.incoming) {
+          if (inc.lane > maxLane) maxLane = inc.lane;
+        }
+        for (const out of node.outgoing) {
+          if (out.fromLane > maxLane) maxLane = out.fromLane;
+          if (out.toLane > maxLane) maxLane = out.toLane;
+        }
+        return Math.max(4, maxLane + 1);
+      }
+
+      function renderRowSvg(node, rowLanes, isMerge, isSelected, isHead) {
+        const svgWidth = rowLanes * LANE_WIDTH + 10;
         const midY = ROW_HEIGHT / 2;
         const cx = (lane) => 9 + lane * LANE_WIDTH;
 
@@ -2006,14 +2018,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           return;
         }
 
-        let maxLanes = 1;
-        for (const node of state.layout) {
-          if (node.width > maxLanes) maxLanes = node.width;
-        }
-        const graphWidth = Math.min(Math.max(maxLanes * LANE_WIDTH + 10, 34), 260);
-
         const rowsHtml = state.commits.map((commit, idx) => {
           const node = state.layout[idx] || { lane: 0, color: 0, incoming: [], outgoing: [], width: 1 };
+          const rowLanes = computeRowLanes(node);
+          const rowGraphWidth = rowLanes * LANE_WIDTH + 10;
           const isSelected = state.selectedOids.includes(commit.oid);
           const isMerge = commit.parents.length > 1;
           const isHead = commit.refs.some((ref) => ref.isHead);
@@ -2030,7 +2038,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           const relDate = formatRelativeDate(commit.timestamp, commit.date);
 
           return '<div class="commit-row' + (isSelected ? ' selected' : '') + (isMerge ? ' is-merge' : '') + '" data-index="' + idx + '" data-oid="' + escapeHtml(commit.oid) + '" role="option" aria-selected="' + isSelected + '">' +
-            '<div class="col-graph" style="width:' + graphWidth + 'px">' + renderRowSvg(node, maxLanes, isMerge, isSelected, isHead) + '</div>' +
+            '<div class="col-graph" style="width:' + rowGraphWidth + 'px">' + renderRowSvg(node, rowLanes, isMerge, isSelected, isHead) + '</div>' +
             '<div class="col-subject"><span class="commit-subject-text" title="' + escapeHtml(commit.subject) + '">' + escapeHtml(commit.subject) + '</span></div>' +
             (badgesHtml ? '<div class="col-refs">' + badgesHtml + '</div>' : '') +
             '<div class="col-author" title="' + escapeHtml(commit.author) + '">' + escapeHtml(commit.author) + '</div>' +
