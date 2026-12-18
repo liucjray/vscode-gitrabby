@@ -3,6 +3,7 @@
   "displayName": "GitRabby",
   "description": "High-density Git Log, multi-lane commit graph, and side-by-side diff viewer inspired by PhpStorm's Git tool window.",
   "version": "0.1.0",
+  "icon": "resources/gitrabby-icon.png",
   "publisher": "local",
   "license": "MIT",
   "engines": {
@@ -47,7 +48,7 @@
         {
           "id": "gitrabbyPanel",
           "title": "GitRabby",
-          "icon": "resources/git-branch.svg"
+          "icon": "resources/gitrabby.svg"
         }
       ]
     },
