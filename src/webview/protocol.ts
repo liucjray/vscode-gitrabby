@@ -9,9 +9,10 @@ import {
   RepoInfo,
 } from '../git/types';
 import {
-  RebaseState,
+  OperationState,
   ResetInspection,
   ResetMode,
+  RevertInspection,
   SquashInspection,
   SquashResult,
 } from '../git/writeService';
@@ -47,6 +48,16 @@ export type WebviewToHostMessage =
     }
   | { type: 'continueRebase'; repoId: string }
   | { type: 'abortRebase'; repoId: string }
+  | { type: 'inspectRevert'; repoId: string; selectedOids: string[] }
+  | {
+      type: 'executeRevert';
+      repoId: string;
+      selectedOids: string[];
+      noCommit: boolean;
+      mainline?: number;
+    }
+  | { type: 'continueRevert'; repoId: string }
+  | { type: 'abortRevert'; repoId: string }
   | { type: 'copyToClipboard'; text: string };
 
 export type HostToWebviewMessage =
@@ -63,8 +74,10 @@ export type HostToWebviewMessage =
     }
   | { type: 'loading'; area: 'log' | 'details'; active: boolean }
   | { type: 'error'; message: string }
-  | { type: 'rebaseState'; repoId: string; state: RebaseState }
+  | { type: 'operationState'; repoId: string; state: OperationState }
   | { type: 'resetInspected'; repoId: string; inspection: ResetInspection }
   | { type: 'resetCompleted'; repoId: string; targetOid: string; mode: ResetMode }
   | { type: 'squashInspected'; repoId: string; inspection: SquashInspection }
-  | { type: 'squashResult'; repoId: string; result: SquashResult };
+  | { type: 'squashResult'; repoId: string; result: SquashResult }
+  | { type: 'revertInspected'; repoId: string; inspection: RevertInspection }
+  | { type: 'revertResult'; repoId: string; result: SquashResult };

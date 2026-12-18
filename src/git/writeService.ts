@@ -44,6 +44,34 @@ export interface RebaseState {
   inProgress: boolean;
 }
 
+export interface RevertParentInfo {
+  index: number;
+  oid: string;
+  shortOid: string;
+  subject: string;
+}
+
+export interface RevertCommitInfo {
+  oid: string;
+  shortOid: string;
+  subject: string;
+  isMerge: boolean;
+}
+
+export interface RevertInspection {
+  valid: boolean;
+  error?: string;
+  commits: RevertCommitInfo[];
+  isMerge: boolean;
+  parents: RevertParentInfo[];
+  hasLocalChanges: boolean;
+}
+
+export interface OperationState {
+  rebaseInProgress: boolean;
+  revertInProgress: boolean;
+}
+
 async function runWriteGit(
   cwd: string,
   args: string[],
@@ -430,6 +458,204 @@ export async function continueRebase(repoRoot: string): Promise<SquashResult> {
         status: 'conflict',
         message:
           'Rebase still has unresolved conflicts. Resolve all conflicted files and stage them before continuing.',
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'error',
+      message: msg,
+    };
+  }
+}
+
+export async function getRevertState(repoRoot: string): Promise<RebaseState> {
+  const revertHeadRel = await runGitText(repoRoot, ['rev-parse', '--git-path', 'REVERT_HEAD']);
+  const trimmed = revertHeadRel.trim();
+  const resolved = path.isAbsolute(trimmed) ? trimmed : path.resolve(repoRoot, trimmed);
+  return { inProgress: fs.existsSync(resolved) };
+}
+
+export async function getOperationState(repoRoot: string): Promise<OperationState> {
+  const [rebase, revert] = await Promise.all([
+    getRebaseState(repoRoot),
+    getRevertState(repoRoot),
+  ]);
+  return {
+    rebaseInProgress: rebase.inProgress,
+    revertInProgress: revert.inProgress,
+  };
+}
+
+export async function inspectRevertSelection(
+  repoRoot: string,
+  selectedOids: string[],
+): Promise<RevertInspection> {
+  const uniqueOids = Array.from(new Set(selectedOids.filter(Boolean)));
+  const emptyResult = (error: string): RevertInspection => ({
+    valid: false,
+    error,
+    commits: [],
+    isMerge: false,
+    parents: [],
+    hasLocalChanges: false,
+  });
+
+  if (uniqueOids.length < 1) {
+    return emptyResult('Select at least 1 commit to revert.');
+  }
+
+  // Resolve selected commits in newest-to-oldest order (deterministic even within same second)
+  let orderedOids: string[];
+  if (uniqueOids.length === 1) {
+    orderedOids = [uniqueOids[0]];
+  } else {
+    const pairs = new Map<string, boolean>();
+    for (let i = 0; i < uniqueOids.length; i += 1) {
+      for (let j = i + 1; j < uniqueOids.length; j += 1) {
+        const a = uniqueOids[i];
+        const b = uniqueOids[j];
+        const [aIsAnc, bIsAnc] = await Promise.all([
+          isAncestor(repoRoot, a, b),
+          isAncestor(repoRoot, b, a),
+        ]);
+        pairs.set(`${a}:${b}`, aIsAnc);
+        pairs.set(`${b}:${a}`, bIsAnc);
+      }
+    }
+    orderedOids = [...uniqueOids].sort((a, b) => {
+      if (pairs.get(`${a}:${b}`)) return 1; // a is older than b -> b first
+      if (pairs.get(`${b}:${a}`)) return -1; // b is older than a -> a first
+      return 0;
+    });
+  }
+
+  if (orderedOids.length === 0) {
+    return emptyResult('Could not resolve selected commit(s).');
+  }
+
+  const commitRows = await Promise.all(
+    orderedOids.map(async (oid) => {
+      const raw = await runGitText(repoRoot, ['log', '-n', '1', '--format=%H%x00%h%x00%P%x00%s', oid]);
+      const [fullOid, shortOid, parentsRaw, subject] = raw.replace(/\r?\n$/, '').split('\0');
+      const parents = (parentsRaw || '').split(/\s+/).filter(Boolean);
+      return {
+        oid: fullOid || oid,
+        shortOid: shortOid || oid.slice(0, 7),
+        parents,
+        subject: subject || '',
+        isMerge: parents.length > 1,
+      };
+    }),
+  );
+
+  if (commitRows.length > 1 && commitRows.some((c) => c.isMerge)) {
+    return emptyResult(
+      'Cannot revert multiple commits when a merge commit is included. Revert the merge commit individually.',
+    );
+  }
+
+  const isMerge = commitRows.length === 1 && commitRows[0].isMerge;
+  const [hasLocalChanges, parents] = await Promise.all([
+    hasWorkingTreeChanges(repoRoot),
+    isMerge
+      ? Promise.all(
+          commitRows[0].parents.map(async (pOid, idx): Promise<RevertParentInfo> => {
+            const raw = await runGitText(repoRoot, ['log', '-n', '1', '--format=%h%x00%s', pOid]);
+            const [shortOid, subject] = raw.replace(/\r?\n$/, '').split('\0');
+            return {
+              index: idx + 1,
+              oid: pOid,
+              shortOid: shortOid || pOid.slice(0, 7),
+              subject: subject || '',
+            };
+          }),
+        )
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    valid: true,
+    commits: commitRows.map((c) => ({
+      oid: c.oid,
+      shortOid: c.shortOid,
+      subject: c.subject,
+      isMerge: c.isMerge,
+    })),
+    isMerge,
+    parents,
+    hasLocalChanges,
+  };
+}
+
+export async function revertCommits(
+  repoRoot: string,
+  selectedOids: string[],
+  options: { noCommit?: boolean; mainline?: number } = {},
+): Promise<SquashResult> {
+  const inspection = await inspectRevertSelection(repoRoot, selectedOids);
+  if (!inspection.valid) {
+    return {
+      status: 'error',
+      message: inspection.error || 'Invalid revert selection.',
+    };
+  }
+
+  const args = ['revert', options.noCommit ? '--no-commit' : '--no-edit'];
+  if (inspection.isMerge) {
+    args.push('-m', String(options.mainline ?? 1));
+  }
+  args.push(...inspection.commits.map((c) => c.oid));
+
+  try {
+    await runWriteGit(repoRoot, args, { GIT_EDITOR: 'true' });
+    const count = inspection.commits.length;
+    if (options.noCommit) {
+      return {
+        status: 'ok',
+        message: `Staged revert changes for ${count} commit${count === 1 ? '' : 's'} (--no-commit).`,
+      };
+    }
+    return {
+      status: 'ok',
+      message: `Reverted ${count} commit${count === 1 ? '' : 's'} successfully.`,
+    };
+  } catch (err: unknown) {
+    const state = await getRevertState(repoRoot).catch(() => ({ inProgress: false }));
+    if (state.inProgress) {
+      return {
+        status: 'conflict',
+        message:
+          'Revert stopped due to merge conflicts. Resolve the conflicts and click Continue Revert, or click Abort Revert.',
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'error',
+      message: msg,
+    };
+  }
+}
+
+export async function abortRevert(repoRoot: string): Promise<void> {
+  await runWriteGit(repoRoot, ['revert', '--abort']);
+}
+
+export async function continueRevert(repoRoot: string): Promise<SquashResult> {
+  try {
+    await runWriteGit(repoRoot, ['revert', '--continue'], {
+      GIT_EDITOR: 'true',
+    });
+    return {
+      status: 'ok',
+      message: 'Revert continued and completed successfully.',
+    };
+  } catch (err: unknown) {
+    const state = await getRevertState(repoRoot).catch(() => ({ inProgress: false }));
+    if (state.inProgress) {
+      return {
+        status: 'conflict',
+        message:
+          'Revert still has unresolved conflicts. Resolve all conflicted files and stage them before continuing.',
       };
     }
     const msg = err instanceof Error ? err.message : String(err);

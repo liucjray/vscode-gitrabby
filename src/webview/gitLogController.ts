@@ -7,11 +7,15 @@ import { LogFilter, RepoInfo } from '../git/types';
 import { openCommitFileDiff } from '../providers/gitReadonlyProvider';
 import {
   abortRebase,
+  abortRevert,
   continueRebase,
-  getRebaseState,
+  continueRevert,
+  getOperationState,
   inspectResetTarget,
+  inspectRevertSelection,
   inspectSquashSelection,
   resetBranch,
+  revertCommits,
   squashCommits,
 } from '../git/writeService';
 import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
@@ -90,18 +94,18 @@ export class GitLogController implements vscode.Disposable {
       const effectiveFilter: LogFilter = { ...filter, limit };
       this.lastFilter = effectiveFilter;
 
-      const [snapshot, authorsData, log, rebaseState] = await Promise.all([
+      const [snapshot, authorsData, log, opState] = await Promise.all([
         loadRefs(repo.root),
         loadAuthors(repo.root),
         loadCommits(repo.root, effectiveFilter),
-        getRebaseState(repo.root),
+        getOperationState(repo.root),
       ]);
 
       const layout = computeGraphLayout(log.commits);
       this.post({
-        type: 'rebaseState',
+        type: 'operationState',
         repoId,
-        state: rebaseState,
+        state: opState,
       });
       this.post({
         type: 'refsLoaded',
@@ -302,6 +306,81 @@ export class GitLogController implements vscode.Disposable {
           await abortRebase(repo.root);
           await this.loadRepoData(msg.repoId, this.lastFilter);
           void vscode.window.showInformationMessage('GitRabby: Rebase aborted.');
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'inspectRevert': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const inspection = await inspectRevertSelection(repo.root, msg.selectedOids);
+          this.post({ type: 'revertInspected', repoId: msg.repoId, inspection });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'executeRevert': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const result = await revertCommits(repo.root, msg.selectedOids, {
+            noCommit: msg.noCommit,
+            mainline: msg.mainline,
+          });
+          this.post({ type: 'revertResult', repoId: msg.repoId, result });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          if (result.status === 'ok') {
+            void vscode.window.showInformationMessage(`GitRabby: ${result.message}`);
+          } else if (result.status === 'conflict') {
+            void vscode.window.showWarningMessage(`GitRabby: ${result.message}`);
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'continueRevert': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const result = await continueRevert(repo.root);
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          if (result.status === 'ok') {
+            void vscode.window.showInformationMessage(`GitRabby: ${result.message}`);
+          } else {
+            this.post({ type: 'error', message: result.message });
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'abortRevert': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await abortRevert(repo.root);
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage('GitRabby: Revert aborted.');
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });

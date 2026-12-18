@@ -6,10 +6,15 @@ import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   abortRebase,
+  abortRevert,
+  getOperationState,
   getRebaseState,
+  getRevertState,
   inspectResetTarget,
+  inspectRevertSelection,
   inspectSquashSelection,
   resetBranch,
+  revertCommits,
   squashCommits,
 } from '../git/writeService';
 
@@ -179,5 +184,90 @@ describe('git writeService', () => {
     assert.equal(stateAfter.inProgress, false);
     assert.equal(git(repo, ['rev-parse', 'HEAD']), originalHead);
     assert.equal(fs.readFileSync(path.join(repo, 'shared.txt'), 'utf8'), 'from-c3\n');
+  });
+
+  it('reverts a single normal commit and creates a revert commit', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'app.txt', 'v1\n', 'Initial v1');
+    const c2 = commitFile(repo, 'app.txt', 'v2\n', 'Update to v2');
+
+    const inspection = await inspectRevertSelection(repo, [c2]);
+    assert.equal(inspection.valid, true);
+    assert.equal(inspection.isMerge, false);
+    assert.equal(inspection.commits.length, 1);
+
+    const res = await revertCommits(repo, [c2]);
+    assert.equal(res.status, 'ok');
+    assert.equal(fs.readFileSync(path.join(repo, 'app.txt'), 'utf8'), 'v1\n');
+    assert.match(git(repo, ['log', '-n', '1', '--format=%s']), /^Revert "Update to v2"/);
+  });
+
+  it('reverts with --no-commit by staging reverse diff without creating a commit', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'app.txt', 'v1\n', 'Initial v1');
+    const c2 = commitFile(repo, 'app.txt', 'v2\n', 'Update to v2');
+
+    const res = await revertCommits(repo, [c2], { noCommit: true });
+    assert.equal(res.status, 'ok');
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c2);
+    assert.equal(fs.readFileSync(path.join(repo, 'app.txt'), 'utf8'), 'v1\n');
+    assert.equal(git(repo, ['diff', '--cached', '--name-only']), 'app.txt');
+  });
+
+  it('reverts multiple commits in newest-first order', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'seq.txt', 'line0\n', 'Base');
+    const c1 = commitFile(repo, 'seq.txt', 'line0\nline1\n', 'Add line1');
+    const c2 = commitFile(repo, 'seq.txt', 'line0\nline1\nline2\n', 'Add line2');
+
+    // Pass oldest-first to verify newest-first ordering inside inspectRevertSelection/revertCommits
+    const res = await revertCommits(repo, [c1, c2]);
+    assert.equal(res.status, 'ok');
+    assert.equal(fs.readFileSync(path.join(repo, 'seq.txt'), 'utf8'), 'line0\n');
+    assert.equal(git(repo, ['rev-list', '--count', 'HEAD']), '5');
+  });
+
+  it('reverts a merge commit with -m 1 mainline parent', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'main.txt', 'main\n', 'Base');
+    git(repo, ['checkout', '-b', 'feature']);
+    commitFile(repo, 'feat.txt', 'feat\n', 'Add feature file');
+    git(repo, ['checkout', 'main']);
+    commitFile(repo, 'main.txt', 'main2\n', 'Main progress');
+    git(repo, ['merge', '--no-ff', 'feature', '-m', 'Merge feature']);
+    const mergeOid = git(repo, ['rev-parse', 'HEAD']);
+
+    const inspection = await inspectRevertSelection(repo, [mergeOid]);
+    assert.equal(inspection.valid, true);
+    assert.equal(inspection.isMerge, true);
+    assert.equal(inspection.parents.length, 2);
+
+    const res = await revertCommits(repo, [mergeOid], { mainline: 1 });
+    assert.equal(res.status, 'ok');
+    assert.equal(fs.existsSync(path.join(repo, 'feat.txt')), false);
+    assert.equal(fs.readFileSync(path.join(repo, 'main.txt'), 'utf8'), 'main2\n');
+  });
+
+  it('detects revert conflicts and restores clean state on abortRevert', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'conflict.txt', 'base\n', 'Base');
+    const c1 = commitFile(repo, 'conflict.txt', 'change1\n', 'Change 1');
+    const c2 = commitFile(repo, 'conflict.txt', 'change2\n', 'Change 2');
+
+    // Reverting c1 while c2 modified the same line triggers a conflict
+    const res = await revertCommits(repo, [c1]);
+    assert.equal(res.status, 'conflict');
+
+    const revertState = await getRevertState(repo);
+    assert.equal(revertState.inProgress, true);
+    const opState = await getOperationState(repo);
+    assert.equal(opState.revertInProgress, true);
+    assert.equal(opState.rebaseInProgress, false);
+
+    await abortRevert(repo);
+    const afterState = await getRevertState(repo);
+    assert.equal(afterState.inProgress, false);
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c2);
+    assert.equal(fs.readFileSync(path.join(repo, 'conflict.txt'), 'utf8'), 'change2\n');
   });
 });

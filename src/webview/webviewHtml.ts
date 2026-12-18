@@ -1057,6 +1057,38 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       gap: 8px;
       background: var(--bg-header);
     }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .modal-field-label {
+      font-weight: 600;
+      font-size: 11.5px;
+      color: var(--fg-muted);
+    }
+
+    .modal-select {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--input-fg);
+      font-size: 12px;
+    }
+
+    .revert-commit-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
@@ -1112,6 +1144,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       </div>
     </div>
 
+    <div id="revertBanner" class="rebase-banner" role="status">
+      <span><strong>Revert in progress</strong> — Resolve any conflicts and stage changes, then continue or abort.</span>
+      <div class="rebase-banner-actions">
+        <button id="continueRevertBtn" class="btn btn-primary" type="button">Continue Revert</button>
+        <button id="abortRevertBtn" class="btn btn-danger" type="button">Abort Revert</button>
+      </div>
+    </div>
+
     <main class="workspace">
       <aside id="leftPane" class="pane pane-left">
         <div class="refs-header">
@@ -1155,6 +1195,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
   <div id="commitContextMenu" class="context-menu" role="menu">
     <button id="ctxResetBtn" class="context-menu-item" type="button" role="menuitem">Reset Current Branch to Here...</button>
     <button id="ctxSquashBtn" class="context-menu-item" type="button" role="menuitem">Squash Commits...</button>
+    <button id="ctxRevertBtn" class="context-menu-item" type="button" role="menuitem">Revert Commit...</button>
     <div class="context-menu-sep"></div>
     <button id="ctxCopyHashBtn" class="context-menu-item" type="button" role="menuitem">Copy Revision Number</button>
   </div>
@@ -1224,6 +1265,33 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     </div>
   </div>
 
+  <div id="revertModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="revertModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="revertModalTitle">Revert Commit</span>
+      </div>
+      <div class="modal-body">
+        <div id="revertSummary" class="modal-summary"></div>
+        <div id="revertMainlineField" class="modal-field" style="display: none;">
+          <label class="modal-field-label" for="revertMainlineSelect">Mainline parent (-m)</label>
+          <select id="revertMainlineSelect" class="modal-select"></select>
+        </div>
+        <div id="revertDirtyWarning" class="modal-warning">
+          Working tree has uncommitted local changes. Revert may fail if those files are modified.
+        </div>
+        <div id="revertError" class="modal-error"></div>
+        <label class="modal-checkbox">
+          <input id="revertNoCommitCheck" type="checkbox" />
+          <span>Stage changes without committing (--no-commit)</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="revertCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="revertConfirmBtn" class="btn btn-primary" type="button">Revert</button>
+      </div>
+    </div>
+  </div>
+
   <script nonce="${nonce}">
     (function () {
       const vscode = typeof acquireVsCodeApi === 'function'
@@ -1255,8 +1323,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         lastAnchorIndex: -1,
         selectedCommitIndex: -1,
         rebaseInProgress: false,
+        revertInProgress: false,
         resetInspection: null,
         squashInspection: null,
+        revertInspection: null,
         filter: { search: '', refs: [], author: '' },
         details: null,
         changes: [],
@@ -1290,9 +1360,13 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         rebaseBanner: document.getElementById('rebaseBanner'),
         continueRebaseBtn: document.getElementById('continueRebaseBtn'),
         abortRebaseBtn: document.getElementById('abortRebaseBtn'),
+        revertBanner: document.getElementById('revertBanner'),
+        continueRevertBtn: document.getElementById('continueRevertBtn'),
+        abortRevertBtn: document.getElementById('abortRevertBtn'),
         commitContextMenu: document.getElementById('commitContextMenu'),
         ctxResetBtn: document.getElementById('ctxResetBtn'),
         ctxSquashBtn: document.getElementById('ctxSquashBtn'),
+        ctxRevertBtn: document.getElementById('ctxRevertBtn'),
         ctxCopyHashBtn: document.getElementById('ctxCopyHashBtn'),
         resetModal: document.getElementById('resetModal'),
         resetSummary: document.getElementById('resetSummary'),
@@ -1307,6 +1381,15 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         squashAutostashCheck: document.getElementById('squashAutostashCheck'),
         squashCancelBtn: document.getElementById('squashCancelBtn'),
         squashConfirmBtn: document.getElementById('squashConfirmBtn'),
+        revertModal: document.getElementById('revertModal'),
+        revertSummary: document.getElementById('revertSummary'),
+        revertMainlineField: document.getElementById('revertMainlineField'),
+        revertMainlineSelect: document.getElementById('revertMainlineSelect'),
+        revertDirtyWarning: document.getElementById('revertDirtyWarning'),
+        revertError: document.getElementById('revertError'),
+        revertNoCommitCheck: document.getElementById('revertNoCommitCheck'),
+        revertCancelBtn: document.getElementById('revertCancelBtn'),
+        revertConfirmBtn: document.getElementById('revertConfirmBtn'),
         refsSearchInput: document.getElementById('refsSearchInput'),
         refsTree: document.getElementById('refsTree'),
         graphHeaderCol: document.getElementById('graphHeaderCol'),
@@ -2037,6 +2120,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         el.ctxResetBtn.disabled = count !== 1;
         el.ctxSquashBtn.disabled = count < 2;
         el.ctxSquashBtn.textContent = count >= 2 ? 'Squash ' + count + ' Commits...' : 'Squash Commits...';
+        el.ctxRevertBtn.disabled = count < 1;
+        el.ctxRevertBtn.textContent = count >= 2 ? 'Revert ' + count + ' Commits...' : 'Revert Commit...';
         el.ctxCopyHashBtn.disabled = count < 1;
 
         el.commitContextMenu.classList.add('visible');
@@ -2105,6 +2190,58 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
       }
 
+      function closeRevertModal() {
+        el.revertModal.classList.remove('visible');
+        state.revertInspection = null;
+      }
+
+      function openRevertModal(inspection) {
+        state.revertInspection = inspection;
+        el.revertNoCommitCheck.checked = false;
+
+        if (!inspection.valid) {
+          el.revertSummary.textContent = 'Revert Commit';
+          el.revertMainlineField.style.display = 'none';
+          el.revertDirtyWarning.classList.remove('visible');
+          el.revertError.textContent = inspection.error || 'Selected commit(s) cannot be reverted.';
+          el.revertError.classList.add('visible');
+          el.revertConfirmBtn.disabled = true;
+        } else {
+          if (inspection.commits.length === 1) {
+            const c = inspection.commits[0];
+            el.revertSummary.innerHTML =
+              'Revert commit <code>' + escapeHtml(c.shortOid) + '</code> — ' + escapeHtml(c.subject);
+          } else {
+            const items = inspection.commits
+              .map((c) => '<li><code>' + escapeHtml(c.shortOid) + '</code> ' + escapeHtml(c.subject) + '</li>')
+              .join('');
+            el.revertSummary.innerHTML =
+              '<div>Revert <strong>' + inspection.commits.length + '</strong> commits (newest first):</div>' +
+              '<ul class="revert-commit-list">' + items + '</ul>';
+          }
+
+          if (inspection.isMerge && inspection.parents && inspection.parents.length > 1) {
+            el.revertMainlineSelect.innerHTML = inspection.parents
+              .map((p) =>
+                '<option value="' + p.index + '">Parent ' + p.index + ': ' +
+                escapeHtml(p.shortOid) + ' — ' + escapeHtml(p.subject) + '</option>'
+              )
+              .join('');
+            el.revertMainlineSelect.value = '1';
+            el.revertMainlineField.style.display = 'flex';
+          } else {
+            el.revertMainlineField.style.display = 'none';
+          }
+
+          el.revertDirtyWarning.classList.toggle('visible', !!inspection.hasLocalChanges);
+          el.revertError.classList.remove('visible');
+          el.revertError.textContent = '';
+          el.revertConfirmBtn.disabled = false;
+        }
+
+        el.revertModal.classList.add('visible');
+      }
+
       el.logList.addEventListener('click', (event) => {
         hideContextMenu();
         const row = event.target.closest('.commit-row');
@@ -2141,6 +2278,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           hideContextMenu();
           closeResetModal();
           closeSquashModal();
+          closeRevertModal();
         }
       });
 
@@ -2160,6 +2298,17 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         if (state.activeRepoId && state.selectedOids.length >= 2) {
           vscode.postMessage({
             type: 'inspectSquash',
+            repoId: state.activeRepoId,
+            selectedOids: state.selectedOids.slice()
+          });
+        }
+      });
+
+      el.ctxRevertBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length >= 1) {
+          vscode.postMessage({
+            type: 'inspectRevert',
             repoId: state.activeRepoId,
             selectedOids: state.selectedOids.slice()
           });
@@ -2219,6 +2368,32 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       el.abortRebaseBtn.addEventListener('click', () => {
         if (!state.activeRepoId) return;
         vscode.postMessage({ type: 'abortRebase', repoId: state.activeRepoId });
+      });
+
+      el.revertCancelBtn.addEventListener('click', closeRevertModal);
+      el.revertConfirmBtn.addEventListener('click', () => {
+        if (!state.activeRepoId || !state.revertInspection || !state.revertInspection.valid) return;
+        el.revertConfirmBtn.disabled = true;
+        const mainline = state.revertInspection.isMerge
+          ? Number.parseInt(el.revertMainlineSelect.value || '1', 10)
+          : undefined;
+        vscode.postMessage({
+          type: 'executeRevert',
+          repoId: state.activeRepoId,
+          selectedOids: state.revertInspection.commits.map((c) => c.oid),
+          noCommit: !!el.revertNoCommitCheck.checked,
+          mainline
+        });
+      });
+
+      el.continueRevertBtn.addEventListener('click', () => {
+        if (!state.activeRepoId) return;
+        vscode.postMessage({ type: 'continueRevert', repoId: state.activeRepoId });
+      });
+
+      el.abortRevertBtn.addEventListener('click', () => {
+        if (!state.activeRepoId) return;
+        vscode.postMessage({ type: 'abortRevert', repoId: state.activeRepoId });
       });
 
       el.logList.addEventListener('keydown', (event) => {
@@ -2369,10 +2544,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
               renderDetails();
             }
             break;
-          case 'rebaseState':
+          case 'operationState':
             if (msg.repoId === state.activeRepoId) {
-              state.rebaseInProgress = !!(msg.state && msg.state.inProgress);
+              state.rebaseInProgress = !!(msg.state && msg.state.rebaseInProgress);
+              state.revertInProgress = !!(msg.state && msg.state.revertInProgress);
               el.rebaseBanner.classList.toggle('visible', state.rebaseInProgress);
+              el.revertBanner.classList.toggle('visible', state.revertInProgress);
             }
             break;
           case 'resetInspected':
@@ -2403,6 +2580,27 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
                 el.squashError.textContent = msg.result.message || 'Squash failed.';
                 el.squashError.classList.add('visible');
                 el.squashConfirmBtn.disabled = false;
+              }
+            }
+            break;
+          case 'revertInspected':
+            if (msg.repoId === state.activeRepoId && msg.inspection) {
+              openRevertModal(msg.inspection);
+            }
+            break;
+          case 'revertResult':
+            if (msg.repoId === state.activeRepoId && msg.result) {
+              if (msg.result.status === 'ok') {
+                closeRevertModal();
+              } else if (msg.result.status === 'conflict') {
+                closeRevertModal();
+                state.revertInProgress = true;
+                el.revertBanner.classList.add('visible');
+                showError(msg.result.message);
+              } else {
+                el.revertError.textContent = msg.result.message || 'Revert failed.';
+                el.revertError.classList.add('visible');
+                el.revertConfirmBtn.disabled = false;
               }
             }
             break;
