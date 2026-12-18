@@ -781,6 +781,282 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       text-align: center;
       font-size: 12px;
     }
+
+    .selection-badge {
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--bg-selected);
+      color: var(--fg-selected);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .rebase-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 12px;
+      background: rgba(204, 167, 0, 0.16);
+      border-bottom: 1px solid rgba(204, 167, 0, 0.55);
+      color: var(--fg);
+      font-size: 12px;
+    }
+
+    .rebase-banner.visible {
+      display: flex;
+    }
+
+    .rebase-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--vscode-button-background, #3574f0);
+      color: var(--vscode-button-foreground, #ffffff);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--vscode-button-hoverBackground, #2e65d8);
+    }
+
+    .btn-danger {
+      background: rgba(241, 76, 76, 0.2);
+      border-color: rgba(241, 76, 76, 0.5);
+      color: #f88080;
+    }
+
+    .btn-danger:hover {
+      background: rgba(241, 76, 76, 0.32);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .context-menu {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      min-width: 220px;
+      padding: 4px 0;
+      background: var(--vscode-menu-background, #2b2d30);
+      color: var(--vscode-menu-foreground, var(--fg));
+      border: 1px solid var(--vscode-menu-border, var(--border));
+      border-radius: 5px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      font-size: 12px;
+    }
+
+    .context-menu.visible {
+      display: block;
+    }
+
+    .context-menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 6px 14px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .context-menu-item:hover:not(:disabled) {
+      background: var(--vscode-menu-selectionBackground, var(--bg-selected));
+      color: var(--vscode-menu-selectionForeground, var(--fg-selected));
+    }
+
+    .context-menu-item:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+
+    .context-menu-sep {
+      height: 1px;
+      margin: 4px 0;
+      background: var(--border);
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      background: rgba(0, 0, 0, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-sidebar);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-header {
+      padding: 10px 14px;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    .modal-summary {
+      padding: 7px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .modal-summary code {
+      font-family: var(--vscode-editor-font-family, monospace);
+      color: #6897bb;
+    }
+
+    .reset-options {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .reset-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .reset-option:hover {
+      border-color: var(--focus-border);
+    }
+
+    .reset-option input[type="radio"] {
+      margin-top: 2px;
+    }
+
+    .reset-option-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .reset-option-desc {
+      color: var(--fg-muted);
+      font-size: 11px;
+    }
+
+    .modal-warning {
+      display: none;
+      padding: 7px 10px;
+      border-radius: 4px;
+      background: rgba(204, 167, 0, 0.16);
+      border: 1px solid rgba(204, 167, 0, 0.5);
+      color: var(--fg);
+      font-size: 11.5px;
+    }
+
+    .modal-warning.visible {
+      display: block;
+    }
+
+    .modal-warning.danger {
+      background: rgba(241, 76, 76, 0.16);
+      border-color: rgba(241, 76, 76, 0.55);
+      color: #ff9c9c;
+    }
+
+    .modal-error {
+      display: none;
+      padding: 7px 10px;
+      border-radius: 4px;
+      background: rgba(241, 76, 76, 0.16);
+      border: 1px solid rgba(241, 76, 76, 0.55);
+      color: #ff9c9c;
+      font-size: 12px;
+    }
+
+    .modal-error.visible {
+      display: block;
+    }
+
+    .squash-textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      padding: 8px;
+      border-radius: 4px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--input-fg);
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 12px;
+      line-height: 1.4;
+      box-sizing: border-box;
+    }
+
+    .squash-textarea:focus {
+      outline: 1px solid var(--focus-border);
+      border-color: var(--focus-border);
+    }
+
+    .modal-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .modal-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--bg-header);
+    }
   </style>
 </head>
 <body>
@@ -819,12 +1095,21 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         </div>
       </div>
 
+      <span id="selectionBadge" class="selection-badge" style="display: none;"></span>
       <button id="refreshBtn" class="btn" type="button" title="Refresh GitRabby">Refresh</button>
     </header>
 
     <div id="errorBanner" class="error-banner" role="alert">
       <span id="errorText"></span>
       <button id="dismissErrorBtn" class="btn" type="button">Dismiss</button>
+    </div>
+
+    <div id="rebaseBanner" class="rebase-banner" role="status">
+      <span><strong>Rebase in progress</strong> — Resolve any conflicts and stage changes, then continue or abort.</span>
+      <div class="rebase-banner-actions">
+        <button id="continueRebaseBtn" class="btn btn-primary" type="button">Continue Rebase</button>
+        <button id="abortRebaseBtn" class="btn btn-danger" type="button">Abort Rebase</button>
+      </div>
     </div>
 
     <main class="workspace">
@@ -867,6 +1152,78 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     </main>
   </div>
 
+  <div id="commitContextMenu" class="context-menu" role="menu">
+    <button id="ctxResetBtn" class="context-menu-item" type="button" role="menuitem">Reset Current Branch to Here...</button>
+    <button id="ctxSquashBtn" class="context-menu-item" type="button" role="menuitem">Squash Commits...</button>
+    <div class="context-menu-sep"></div>
+    <button id="ctxCopyHashBtn" class="context-menu-item" type="button" role="menuitem">Copy Revision Number</button>
+  </div>
+
+  <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="resetModalTitle">Reset Current Branch to Here</span>
+      </div>
+      <div class="modal-body">
+        <div id="resetSummary" class="modal-summary"></div>
+        <div class="reset-options">
+          <label class="reset-option">
+            <input type="radio" name="resetMode" value="soft" />
+            <div>
+              <div class="reset-option-title">Soft</div>
+              <div class="reset-option-desc">Files won't change, differences will be staged for commit</div>
+            </div>
+          </label>
+          <label class="reset-option">
+            <input type="radio" name="resetMode" value="mixed" checked />
+            <div>
+              <div class="reset-option-title">Mixed</div>
+              <div class="reset-option-desc">Files won't change, differences won't be staged</div>
+            </div>
+          </label>
+          <label class="reset-option">
+            <input type="radio" name="resetMode" value="hard" />
+            <div>
+              <div class="reset-option-title">Hard</div>
+              <div class="reset-option-desc">Files will be reverted to the state of the selected commit (WARNING: discards local changes!)</div>
+            </div>
+          </label>
+        </div>
+        <div id="resetHardWarning" class="modal-warning danger">
+          Warning: Your working tree has uncommitted changes. Hard reset will permanently discard them!
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="resetCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="resetConfirmBtn" class="btn btn-primary" type="button">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="squashModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="squashModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="squashModalTitle">Squash Commits</span>
+      </div>
+      <div class="modal-body">
+        <div id="squashSummary" class="modal-summary"></div>
+        <div id="squashPushedWarning" class="modal-warning">
+          Already pushed to remote — force push will be needed after squashing.
+        </div>
+        <div id="squashError" class="modal-error"></div>
+        <textarea id="squashMessageInput" class="squash-textarea" placeholder="Commit message..."></textarea>
+        <label class="modal-checkbox">
+          <input id="squashAutostashCheck" type="checkbox" />
+          <span>Auto-stash local changes</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="squashCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="squashConfirmBtn" class="btn btn-primary" type="button">Squash</button>
+      </div>
+    </div>
+  </div>
+
   <script nonce="${nonce}">
     (function () {
       const vscode = typeof acquireVsCodeApi === 'function'
@@ -894,7 +1251,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         layout: [],
         limited: false,
         selectedOid: null,
+        selectedOids: [],
+        lastAnchorIndex: -1,
         selectedCommitIndex: -1,
+        rebaseInProgress: false,
+        resetInspection: null,
+        squashInspection: null,
         filter: { search: '', refs: [], author: '' },
         details: null,
         changes: [],
@@ -921,9 +1283,30 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         authorDropdownInput: document.getElementById('authorDropdownInput'),
         authorDropdownList: document.getElementById('authorDropdownList'),
         refreshBtn: document.getElementById('refreshBtn'),
+        selectionBadge: document.getElementById('selectionBadge'),
         errorBanner: document.getElementById('errorBanner'),
         errorText: document.getElementById('errorText'),
         dismissErrorBtn: document.getElementById('dismissErrorBtn'),
+        rebaseBanner: document.getElementById('rebaseBanner'),
+        continueRebaseBtn: document.getElementById('continueRebaseBtn'),
+        abortRebaseBtn: document.getElementById('abortRebaseBtn'),
+        commitContextMenu: document.getElementById('commitContextMenu'),
+        ctxResetBtn: document.getElementById('ctxResetBtn'),
+        ctxSquashBtn: document.getElementById('ctxSquashBtn'),
+        ctxCopyHashBtn: document.getElementById('ctxCopyHashBtn'),
+        resetModal: document.getElementById('resetModal'),
+        resetSummary: document.getElementById('resetSummary'),
+        resetHardWarning: document.getElementById('resetHardWarning'),
+        resetCancelBtn: document.getElementById('resetCancelBtn'),
+        resetConfirmBtn: document.getElementById('resetConfirmBtn'),
+        squashModal: document.getElementById('squashModal'),
+        squashSummary: document.getElementById('squashSummary'),
+        squashPushedWarning: document.getElementById('squashPushedWarning'),
+        squashError: document.getElementById('squashError'),
+        squashMessageInput: document.getElementById('squashMessageInput'),
+        squashAutostashCheck: document.getElementById('squashAutostashCheck'),
+        squashCancelBtn: document.getElementById('squashCancelBtn'),
+        squashConfirmBtn: document.getElementById('squashConfirmBtn'),
         refsSearchInput: document.getElementById('refsSearchInput'),
         refsTree: document.getElementById('refsTree'),
         graphHeaderCol: document.getElementById('graphHeaderCol'),
@@ -1239,7 +1622,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
         const rowsHtml = state.commits.map((commit, idx) => {
           const node = state.layout[idx] || { lane: 0, color: 0, incoming: [], outgoing: [], width: 1 };
-          const isSelected = commit.oid === state.selectedOid;
+          const isSelected = state.selectedOids.includes(commit.oid);
           const isMerge = commit.parents.length > 1;
           const badgesHtml = commit.refs.map((ref) => {
             const cls = ref.isHead ? 'badge-head' : 'badge-' + ref.kind;
@@ -1267,33 +1650,87 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
       }
 
-      function selectCommitByIndex(index, parentOid) {
-        if (index < 0 || index >= state.commits.length) return;
-        const commit = state.commits[index];
-        state.selectedOid = commit.oid;
-        state.selectedCommitIndex = index;
-        state.activeParentOid = parentOid;
+      function updateSelectionBadge() {
+        const count = state.selectedOids.length;
+        if (count > 1) {
+          el.selectionBadge.textContent = count + ' selected';
+          el.selectionBadge.style.display = 'inline-block';
+        } else {
+          el.selectionBadge.style.display = 'none';
+        }
+      }
 
+      function applySelection(selectedOids, primaryIndex, parentOid) {
+        state.selectedOids = selectedOids;
+        state.selectedCommitIndex = primaryIndex;
+        state.activeParentOid = parentOid;
+        const primaryCommit = primaryIndex >= 0 && primaryIndex < state.commits.length
+          ? state.commits[primaryIndex]
+          : null;
+        state.selectedOid = primaryCommit ? primaryCommit.oid : null;
+
+        const selectedSet = new Set(selectedOids);
         const rows = el.logList.querySelectorAll('.commit-row');
         rows.forEach((row) => {
           const oid = row.getAttribute('data-oid');
-          row.classList.toggle('selected', oid === commit.oid);
-          row.setAttribute('aria-selected', oid === commit.oid ? 'true' : 'false');
+          const isSel = oid ? selectedSet.has(oid) : false;
+          row.classList.toggle('selected', isSel);
+          row.setAttribute('aria-selected', isSel ? 'true' : 'false');
         });
 
-        const selectedRow = el.logList.querySelector('.commit-row[data-index="' + index + '"]');
+        updateSelectionBadge();
+
+        const selectedRow = el.logList.querySelector('.commit-row[data-index="' + primaryIndex + '"]');
         if (selectedRow && typeof selectedRow.scrollIntoView === 'function') {
           selectedRow.scrollIntoView({ block: 'nearest' });
         }
 
-        if (state.activeRepoId) {
+        if (state.activeRepoId && primaryCommit) {
           vscode.postMessage({
             type: 'selectCommit',
             repoId: state.activeRepoId,
-            oid: commit.oid,
-            parents: commit.parents,
+            oid: primaryCommit.oid,
+            parents: primaryCommit.parents,
             parentOid: parentOid
           });
+        }
+      }
+
+      function selectCommitByIndex(index, parentOid) {
+        if (index < 0 || index >= state.commits.length) return;
+        const commit = state.commits[index];
+        state.lastAnchorIndex = index;
+        applySelection([commit.oid], index, parentOid);
+      }
+
+      function handleCommitRowClick(index, event) {
+        if (index < 0 || index >= state.commits.length) return;
+        const commit = state.commits[index];
+        const isToggle = !!(event && (event.ctrlKey || event.metaKey));
+        const isRange = !!(event && event.shiftKey);
+
+        if (isRange && state.lastAnchorIndex >= 0 && state.lastAnchorIndex < state.commits.length) {
+          const start = Math.min(state.lastAnchorIndex, index);
+          const end = Math.max(state.lastAnchorIndex, index);
+          const rangeOids = [];
+          for (let i = start; i <= end; i += 1) {
+            rangeOids.push(state.commits[i].oid);
+          }
+          applySelection(rangeOids, index, undefined);
+        } else if (isToggle) {
+          const nextSet = new Set(state.selectedOids);
+          if (nextSet.has(commit.oid) && nextSet.size > 1) {
+            nextSet.delete(commit.oid);
+          } else {
+            nextSet.add(commit.oid);
+          }
+          state.lastAnchorIndex = index;
+          const ordered = state.commits.filter((c) => nextSet.has(c.oid)).map((c) => c.oid);
+          const nextPrimaryOid = nextSet.has(commit.oid) ? commit.oid : ordered[0];
+          const nextPrimaryIdx = state.commits.findIndex((c) => c.oid === nextPrimaryOid);
+          applySelection(ordered, nextPrimaryIdx >= 0 ? nextPrimaryIdx : index, undefined);
+        } else {
+          selectCommitByIndex(index);
         }
       }
 
@@ -1591,14 +2028,197 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
       });
 
+      function hideContextMenu() {
+        el.commitContextMenu.classList.remove('visible');
+      }
+
+      function showContextMenu(x, y) {
+        const count = state.selectedOids.length;
+        el.ctxResetBtn.disabled = count !== 1;
+        el.ctxSquashBtn.disabled = count < 2;
+        el.ctxSquashBtn.textContent = count >= 2 ? 'Squash ' + count + ' Commits...' : 'Squash Commits...';
+        el.ctxCopyHashBtn.disabled = count < 1;
+
+        el.commitContextMenu.classList.add('visible');
+        const menuRect = el.commitContextMenu.getBoundingClientRect();
+        const left = Math.min(x, Math.max(4, window.innerWidth - menuRect.width - 4));
+        const top = Math.min(y, Math.max(4, window.innerHeight - menuRect.height - 4));
+        el.commitContextMenu.style.left = left + 'px';
+        el.commitContextMenu.style.top = top + 'px';
+      }
+
+      function closeResetModal() {
+        el.resetModal.classList.remove('visible');
+        state.resetInspection = null;
+      }
+
+      function updateResetHardWarning() {
+        const checked = document.querySelector('input[name="resetMode"]:checked');
+        const mode = checked ? checked.value : 'mixed';
+        const dirty = !!(state.resetInspection && state.resetInspection.hasLocalChanges);
+        el.resetHardWarning.classList.toggle('visible', mode === 'hard' && dirty);
+      }
+
+      function openResetModal(inspection) {
+        state.resetInspection = inspection;
+        el.resetSummary.innerHTML =
+          'Reset <code>' + escapeHtml(inspection.branchName) + '</code> to <code>' +
+          escapeHtml(inspection.shortOid) + '</code> — ' + escapeHtml(inspection.subject);
+        const mixedRadio = document.querySelector('input[name="resetMode"][value="mixed"]');
+        if (mixedRadio) mixedRadio.checked = true;
+        el.resetConfirmBtn.disabled = false;
+        updateResetHardWarning();
+        el.resetModal.classList.add('visible');
+      }
+
+      function closeSquashModal() {
+        el.squashModal.classList.remove('visible');
+        state.squashInspection = null;
+      }
+
+      function openSquashModal(inspection) {
+        state.squashInspection = inspection;
+        if (!inspection.valid) {
+          el.squashSummary.textContent = 'Squash Commits';
+          el.squashPushedWarning.classList.remove('visible');
+          el.squashError.textContent = inspection.error || 'Selected commits cannot be squashed.';
+          el.squashError.classList.add('visible');
+          el.squashMessageInput.value = '';
+          el.squashMessageInput.disabled = true;
+          el.squashAutostashCheck.checked = false;
+          el.squashAutostashCheck.disabled = true;
+          el.squashConfirmBtn.disabled = true;
+        } else {
+          el.squashSummary.innerHTML = 'Squashing <strong>' + inspection.commits.length + '</strong> commits into one commit.';
+          el.squashPushedWarning.classList.toggle('visible', !!inspection.hasPushedCommits);
+          el.squashError.classList.remove('visible');
+          el.squashError.textContent = '';
+          el.squashMessageInput.disabled = false;
+          el.squashMessageInput.value = inspection.combinedMessage || '';
+          el.squashAutostashCheck.disabled = false;
+          el.squashAutostashCheck.checked = !!inspection.hasLocalChanges;
+          el.squashConfirmBtn.disabled = false;
+        }
+        el.squashModal.classList.add('visible');
+        if (inspection.valid) {
+          el.squashMessageInput.focus();
+        }
+      }
+
       el.logList.addEventListener('click', (event) => {
+        hideContextMenu();
         const row = event.target.closest('.commit-row');
         if (!row) return;
         const idx = Number.parseInt(row.getAttribute('data-index') || '-1', 10);
         if (idx >= 0) {
           el.logList.focus();
+          handleCommitRowClick(idx, event);
+        }
+      });
+
+      el.logList.addEventListener('contextmenu', (event) => {
+        const row = event.target.closest('.commit-row');
+        if (!row) return;
+        event.preventDefault();
+        const idx = Number.parseInt(row.getAttribute('data-index') || '-1', 10);
+        const oid = row.getAttribute('data-oid');
+        if (idx < 0 || !oid) return;
+        el.logList.focus();
+        if (!state.selectedOids.includes(oid)) {
           selectCommitByIndex(idx);
         }
+        showContextMenu(event.clientX, event.clientY);
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!el.commitContextMenu.contains(event.target)) {
+          hideContextMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          hideContextMenu();
+          closeResetModal();
+          closeSquashModal();
+        }
+      });
+
+      el.ctxResetBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length === 1) {
+          vscode.postMessage({
+            type: 'inspectReset',
+            repoId: state.activeRepoId,
+            targetOid: state.selectedOids[0]
+          });
+        }
+      });
+
+      el.ctxSquashBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length >= 2) {
+          vscode.postMessage({
+            type: 'inspectSquash',
+            repoId: state.activeRepoId,
+            selectedOids: state.selectedOids.slice()
+          });
+        }
+      });
+
+      el.ctxCopyHashBtn.addEventListener('click', () => {
+        hideContextMenu();
+        const targetOid = state.selectedOid || state.selectedOids[0];
+        if (targetOid) {
+          vscode.postMessage({ type: 'copyToClipboard', text: targetOid });
+        }
+      });
+
+      document.querySelectorAll('input[name="resetMode"]').forEach((radio) => {
+        radio.addEventListener('change', updateResetHardWarning);
+      });
+
+      el.resetCancelBtn.addEventListener('click', closeResetModal);
+      el.resetConfirmBtn.addEventListener('click', () => {
+        if (!state.activeRepoId || !state.resetInspection) return;
+        const checked = document.querySelector('input[name="resetMode"]:checked');
+        const mode = checked ? checked.value : 'mixed';
+        el.resetConfirmBtn.disabled = true;
+        vscode.postMessage({
+          type: 'executeReset',
+          repoId: state.activeRepoId,
+          targetOid: state.resetInspection.targetOid,
+          mode: mode
+        });
+      });
+
+      el.squashCancelBtn.addEventListener('click', closeSquashModal);
+      el.squashConfirmBtn.addEventListener('click', () => {
+        if (!state.activeRepoId || !state.squashInspection || !state.squashInspection.valid) return;
+        const message = el.squashMessageInput.value.trim();
+        if (!message) {
+          el.squashError.textContent = 'Commit message cannot be empty.';
+          el.squashError.classList.add('visible');
+          return;
+        }
+        el.squashConfirmBtn.disabled = true;
+        vscode.postMessage({
+          type: 'executeSquash',
+          repoId: state.activeRepoId,
+          selectedOids: state.squashInspection.commits.map((c) => c.oid),
+          message: message,
+          autostash: !!el.squashAutostashCheck.checked
+        });
+      });
+
+      el.continueRebaseBtn.addEventListener('click', () => {
+        if (!state.activeRepoId) return;
+        vscode.postMessage({ type: 'continueRebase', repoId: state.activeRepoId });
+      });
+
+      el.abortRebaseBtn.addEventListener('click', () => {
+        if (!state.activeRepoId) return;
+        vscode.postMessage({ type: 'abortRebase', repoId: state.activeRepoId });
       });
 
       el.logList.addEventListener('keydown', (event) => {
@@ -1731,9 +2351,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
                 selectCommitByIndex(existingIdx >= 0 ? existingIdx : 0);
               } else {
                 state.selectedOid = null;
+                state.selectedOids = [];
+                state.lastAnchorIndex = -1;
                 state.selectedCommitIndex = -1;
                 state.details = null;
                 state.changes = [];
+                updateSelectionBadge();
                 renderDetails();
               }
             }
@@ -1744,6 +2367,43 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
               state.changes = msg.changes || [];
               state.activeParentOid = msg.activeParentOid;
               renderDetails();
+            }
+            break;
+          case 'rebaseState':
+            if (msg.repoId === state.activeRepoId) {
+              state.rebaseInProgress = !!(msg.state && msg.state.inProgress);
+              el.rebaseBanner.classList.toggle('visible', state.rebaseInProgress);
+            }
+            break;
+          case 'resetInspected':
+            if (msg.repoId === state.activeRepoId && msg.inspection) {
+              openResetModal(msg.inspection);
+            }
+            break;
+          case 'resetCompleted':
+            if (msg.repoId === state.activeRepoId) {
+              closeResetModal();
+            }
+            break;
+          case 'squashInspected':
+            if (msg.repoId === state.activeRepoId && msg.inspection) {
+              openSquashModal(msg.inspection);
+            }
+            break;
+          case 'squashResult':
+            if (msg.repoId === state.activeRepoId && msg.result) {
+              if (msg.result.status === 'ok') {
+                closeSquashModal();
+              } else if (msg.result.status === 'conflict') {
+                closeSquashModal();
+                state.rebaseInProgress = true;
+                el.rebaseBanner.classList.add('visible');
+                showError(msg.result.message);
+              } else {
+                el.squashError.textContent = msg.result.message || 'Squash failed.';
+                el.squashError.classList.add('visible');
+                el.squashConfirmBtn.disabled = false;
+              }
             }
             break;
           case 'error':

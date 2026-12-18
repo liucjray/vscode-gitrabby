@@ -5,6 +5,15 @@ import { computeGraphLayout } from '../git/graphLayout';
 import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 import { LogFilter, RepoInfo } from '../git/types';
 import { openCommitFileDiff } from '../providers/gitReadonlyProvider';
+import {
+  abortRebase,
+  continueRebase,
+  getRebaseState,
+  inspectResetTarget,
+  inspectSquashSelection,
+  resetBranch,
+  squashCommits,
+} from '../git/writeService';
 import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
 import { createNonce, renderWebviewHtml } from './webviewHtml';
 
@@ -81,13 +90,19 @@ export class GitLogController implements vscode.Disposable {
       const effectiveFilter: LogFilter = { ...filter, limit };
       this.lastFilter = effectiveFilter;
 
-      const [snapshot, authorsData, log] = await Promise.all([
+      const [snapshot, authorsData, log, rebaseState] = await Promise.all([
         loadRefs(repo.root),
         loadAuthors(repo.root),
         loadCommits(repo.root, effectiveFilter),
+        getRebaseState(repo.root),
       ]);
 
       const layout = computeGraphLayout(log.commits);
+      this.post({
+        type: 'rebaseState',
+        repoId,
+        state: rebaseState,
+      });
       this.post({
         type: 'refsLoaded',
         repoId,
@@ -179,6 +194,123 @@ export class GitLogController implements vscode.Disposable {
           this.lastFilter = msg.filter;
         }
         await this.initializeRepos(true);
+        break;
+
+      case 'inspectReset': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const inspection = await inspectResetTarget(repo.root, msg.targetOid);
+          this.post({ type: 'resetInspected', repoId: msg.repoId, inspection });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'executeReset': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await resetBranch(repo.root, msg.targetOid, msg.mode);
+          this.post({
+            type: 'resetCompleted',
+            repoId: msg.repoId,
+            targetOid: msg.targetOid,
+            mode: msg.mode,
+          });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage(
+            `GitRabby: Reset branch (${msg.mode}) to ${msg.targetOid.slice(0, 7)}.`,
+          );
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'inspectSquash': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const inspection = await inspectSquashSelection(repo.root, msg.selectedOids);
+          this.post({ type: 'squashInspected', repoId: msg.repoId, inspection });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'executeSquash': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const result = await squashCommits(repo.root, msg.selectedOids, msg.message, {
+            autostash: msg.autostash,
+          });
+          this.post({ type: 'squashResult', repoId: msg.repoId, result });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          if (result.status === 'ok') {
+            void vscode.window.showInformationMessage(`GitRabby: ${result.message}`);
+          } else if (result.status === 'conflict') {
+            void vscode.window.showWarningMessage(`GitRabby: ${result.message}`);
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'continueRebase': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const result = await continueRebase(repo.root);
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          if (result.status === 'ok') {
+            void vscode.window.showInformationMessage(`GitRabby: ${result.message}`);
+          } else {
+            this.post({ type: 'error', message: result.message });
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'abortRebase': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await abortRebase(repo.root);
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage('GitRabby: Rebase aborted.');
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'copyToClipboard':
+        await vscode.env.clipboard.writeText(msg.text);
         break;
     }
   }

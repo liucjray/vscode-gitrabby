@@ -1,0 +1,183 @@
+import * as assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { after, describe, it } from 'node:test';
+import {
+  abortRebase,
+  getRebaseState,
+  inspectResetTarget,
+  inspectSquashSelection,
+  resetBranch,
+  squashCommits,
+} from '../git/writeService';
+
+const tempDirs: string[] = [];
+
+function createTempRepo(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitrabby-write-test-'));
+  tempDirs.push(dir);
+  execFileSync('git', ['init', '-b', 'main'], { cwd: dir });
+  execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: dir });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+  return dir;
+}
+
+function git(cwd: string, args: string[]): string {
+  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+}
+
+function commitFile(cwd: string, filename: string, content: string, message: string): string {
+  const fullPath = path.join(cwd, filename);
+  fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+  fs.writeFileSync(fullPath, content, 'utf8');
+  git(cwd, ['add', filename]);
+  git(cwd, ['commit', '-m', message]);
+  return git(cwd, ['rev-parse', 'HEAD']);
+}
+
+after(() => {
+  for (const dir of tempDirs) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('git writeService', () => {
+  it('supports reset --soft, --mixed, and --hard with accurate HEAD, index, and working tree state', async () => {
+    const repo = createTempRepo();
+    const c1 = commitFile(repo, 'app.txt', 'v1\n', 'Initial commit');
+    const c2 = commitFile(repo, 'app.txt', 'v2\n', 'Second commit');
+
+    const inspection = await inspectResetTarget(repo, c1);
+    assert.equal(inspection.branchName, 'main');
+    assert.equal(inspection.targetOid, c1);
+    assert.equal(inspection.subject, 'Initial commit');
+    assert.equal(inspection.hasLocalChanges, false);
+
+    // 1) reset --soft: HEAD moves to c1, app.txt stays v2 in working tree AND staged in index
+    await resetBranch(repo, c1, 'soft');
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c1);
+    assert.equal(fs.readFileSync(path.join(repo, 'app.txt'), 'utf8'), 'v2\n');
+    const softStaged = git(repo, ['diff', '--cached', '--name-only']);
+    assert.equal(softStaged, 'app.txt');
+
+    // Restore to c2 cleanly for next mode
+    git(repo, ['reset', '--hard', c2]);
+
+    // 2) reset --mixed: HEAD moves to c1, app.txt stays v2 in working tree, NOT staged
+    await resetBranch(repo, c1, 'mixed');
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c1);
+    assert.equal(fs.readFileSync(path.join(repo, 'app.txt'), 'utf8'), 'v2\n');
+    assert.equal(git(repo, ['diff', '--cached', '--name-only']), '');
+    assert.equal(git(repo, ['diff', '--name-only']), 'app.txt');
+
+    // Restore to c2 cleanly for next mode
+    git(repo, ['reset', '--hard', c2]);
+
+    // 3) reset --hard: HEAD moves to c1, index and working tree revert to v1
+    await resetBranch(repo, c1, 'hard');
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c1);
+    assert.equal(fs.readFileSync(path.join(repo, 'app.txt'), 'utf8'), 'v1\n');
+    assert.equal(git(repo, ['status', '--porcelain']), '');
+  });
+
+  it('squashes contiguous commits into one commit with custom message', async () => {
+    const repo = createTempRepo();
+    const base = commitFile(repo, 'base.txt', 'base\n', 'Base commit');
+    const c1 = commitFile(repo, 'f1.txt', 'one\n', 'Feat 1');
+    const c2 = commitFile(repo, 'f2.txt', 'two\n', 'Feat 2');
+    const c3 = commitFile(repo, 'f3.txt', 'three\n', 'Feat 3');
+
+    const res = await squashCommits(repo, [c3, c1, c2], 'Combined feature\n\nIncludes 1, 2, 3');
+    assert.equal(res.status, 'ok');
+
+    const logSubjects = git(repo, ['log', '--format=%s']).split('\n');
+    assert.deepEqual(logSubjects, ['Combined feature', 'Base commit']);
+    assert.equal(git(repo, ['rev-parse', 'HEAD~1']), base);
+    assert.equal(fs.readFileSync(path.join(repo, 'f1.txt'), 'utf8'), 'one\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'f2.txt'), 'utf8'), 'two\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'f3.txt'), 'utf8'), 'three\n');
+  });
+
+  it('squashes non-contiguous commits while preserving unselected commits in between', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'base.txt', 'base\n', 'Base');
+    const c1 = commitFile(repo, 'a.txt', 'a\n', 'Commit A');
+    commitFile(repo, 'b.txt', 'b\n', 'Commit B (keep)');
+    const c3 = commitFile(repo, 'c.txt', 'c\n', 'Commit C');
+
+    const res = await squashCommits(repo, [c1, c3], 'Squashed A+C');
+    assert.equal(res.status, 'ok');
+
+    const logSubjects = git(repo, ['log', '--format=%s']).split('\n');
+    assert.deepEqual(logSubjects, ['Commit B (keep)', 'Squashed A+C', 'Base']);
+    assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'a\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'b\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'c.txt'), 'utf8'), 'c\n');
+  });
+
+  it('squashes starting from the root commit using --root', async () => {
+    const repo = createTempRepo();
+    const r1 = commitFile(repo, 'r1.txt', '1\n', 'Root 1');
+    const r2 = commitFile(repo, 'r2.txt', '2\n', 'Root 2');
+
+    const inspection = await inspectSquashSelection(repo, [r1, r2]);
+    assert.equal(inspection.valid, true);
+    assert.equal(inspection.isRoot, true);
+
+    const res = await squashCommits(repo, [r1, r2], 'Single root commit');
+    assert.equal(res.status, 'ok');
+
+    const count = git(repo, ['rev-list', '--count', 'HEAD']);
+    assert.equal(count, '1');
+    assert.equal(git(repo, ['log', '-n', '1', '--format=%s']), 'Single root commit');
+    assert.equal(fs.readFileSync(path.join(repo, 'r1.txt'), 'utf8'), '1\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'r2.txt'), 'utf8'), '2\n');
+  });
+
+  it('rejects non-HEAD commits and merge commits in squash validation', async () => {
+    const repo = createTempRepo();
+    const base = commitFile(repo, 'base.txt', 'base\n', 'Base');
+    git(repo, ['checkout', '-b', 'side']);
+    const sideCommit = commitFile(repo, 'side.txt', 'side\n', 'Side commit');
+
+    git(repo, ['checkout', 'main']);
+    const mainCommit = commitFile(repo, 'main.txt', 'main\n', 'Main commit');
+
+    // Non-HEAD commit rejection
+    const nonHeadCheck = await inspectSquashSelection(repo, [mainCommit, sideCommit]);
+    assert.equal(nonHeadCheck.valid, false);
+    assert.match(nonHeadCheck.error || '', /not an ancestor of HEAD/i);
+
+    // Merge commit in range rejection
+    git(repo, ['merge', '--no-ff', 'side', '-m', 'Merge side']);
+    const headCommit = git(repo, ['rev-parse', 'HEAD']);
+    const mergeCheck = await inspectSquashSelection(repo, [base, headCommit]);
+    assert.equal(mergeCheck.valid, false);
+    assert.match(mergeCheck.error || '', /merge commit/i);
+  });
+
+  it('handles squash conflicts cleanly and restores original HEAD on abortRebase', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'shared.txt', 'line1\n', 'Base');
+    const c1 = commitFile(repo, 'shared.txt', 'from-c1\n', 'Edit in c1');
+    commitFile(repo, 'shared.txt', 'from-c2\n', 'Edit in c2 (keep)');
+    const c3 = commitFile(repo, 'shared.txt', 'from-c3\n', 'Edit in c3');
+    const originalHead = c3;
+
+    // Squashing c1 and c3 across c2 will conflict when replaying c2/c3
+    const res = await squashCommits(repo, [c1, c3], 'Conflicting squash');
+    assert.equal(res.status, 'conflict');
+
+    const stateDuring = await getRebaseState(repo);
+    assert.equal(stateDuring.inProgress, true);
+
+    await abortRebase(repo);
+
+    const stateAfter = await getRebaseState(repo);
+    assert.equal(stateAfter.inProgress, false);
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), originalHead);
+    assert.equal(fs.readFileSync(path.join(repo, 'shared.txt'), 'utf8'), 'from-c3\n');
+  });
+});

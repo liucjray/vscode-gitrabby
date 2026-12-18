@@ -1,0 +1,441 @@
+import { execFile } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { promisify } from 'node:util';
+import { GitError, runGitText } from './gitRunner';
+
+const execFileAsync = promisify(execFile);
+
+export type ResetMode = 'soft' | 'mixed' | 'hard';
+
+export interface ResetInspection {
+  branchName: string;
+  targetOid: string;
+  shortOid: string;
+  subject: string;
+  hasLocalChanges: boolean;
+}
+
+export interface SquashCommitInfo {
+  oid: string;
+  shortOid: string;
+  subject: string;
+  message: string;
+}
+
+export interface SquashInspection {
+  valid: boolean;
+  error?: string;
+  commits: SquashCommitInfo[];
+  baseOid: string | null;
+  isRoot: boolean;
+  hasLocalChanges: boolean;
+  hasPushedCommits: boolean;
+  combinedMessage: string;
+}
+
+export interface SquashResult {
+  status: 'ok' | 'conflict' | 'error';
+  message: string;
+}
+
+export interface RebaseState {
+  inProgress: boolean;
+}
+
+async function runWriteGit(
+  cwd: string,
+  args: string[],
+  extraEnv: NodeJS.ProcessEnv = {},
+): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync('git', ['--no-pager', '-C', cwd, ...args], {
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+        ...extraEnv,
+      },
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 60_000,
+      windowsHide: true,
+    });
+    return stdout;
+  } catch (err: unknown) {
+    const error = err as {
+      code?: number | string;
+      stderr?: Buffer | string;
+      stdout?: Buffer | string;
+      message?: string;
+    };
+    const stderrText = (
+      Buffer.isBuffer(error.stderr) ? error.stderr.toString('utf8') : (error.stderr ?? '')
+    ).trim();
+    const stdoutText = (
+      Buffer.isBuffer(error.stdout) ? error.stdout.toString('utf8') : (error.stdout ?? '')
+    ).trim();
+    throw new GitError(
+      stderrText || stdoutText || error.message || 'Git write command failed.',
+      error.code,
+      stderrText,
+    );
+  }
+}
+
+async function hasWorkingTreeChanges(repoRoot: string): Promise<boolean> {
+  const statusOut = await runGitText(repoRoot, ['status', '--porcelain']);
+  return statusOut.trim().length > 0;
+}
+
+async function isAncestor(repoRoot: string, ancestorOid: string, descendantRef: string): Promise<boolean> {
+  try {
+    await runGitText(repoRoot, ['merge-base', '--is-ancestor', ancestorOid, descendantRef]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function inspectResetTarget(
+  repoRoot: string,
+  targetOid: string,
+): Promise<ResetInspection> {
+  const [branchRaw, infoRaw, hasLocalChanges] = await Promise.all([
+    runGitText(repoRoot, ['symbolic-ref', '--short', 'HEAD']).catch(() => ''),
+    runGitText(repoRoot, ['log', '-n', '1', '--format=%H%x00%h%x00%s', targetOid]),
+    hasWorkingTreeChanges(repoRoot),
+  ]);
+
+  const branchName = branchRaw.trim() || 'HEAD (detached)';
+  const parts = infoRaw.replace(/\r?\n$/, '').split('\0');
+  return {
+    branchName,
+    targetOid: parts[0] || targetOid,
+    shortOid: parts[1] || targetOid.slice(0, 7),
+    subject: parts[2] || '',
+    hasLocalChanges,
+  };
+}
+
+export async function resetBranch(
+  repoRoot: string,
+  targetOid: string,
+  mode: ResetMode,
+): Promise<void> {
+  await runWriteGit(repoRoot, ['reset', `--${mode}`, targetOid]);
+}
+
+export async function inspectSquashSelection(
+  repoRoot: string,
+  selectedOids: string[],
+): Promise<SquashInspection> {
+  const uniqueOids = Array.from(new Set(selectedOids.filter(Boolean)));
+  const emptyResult = (error: string): SquashInspection => ({
+    valid: false,
+    error,
+    commits: [],
+    baseOid: null,
+    isRoot: false,
+    hasLocalChanges: false,
+    hasPushedCommits: false,
+    combinedMessage: '',
+  });
+
+  if (uniqueOids.length < 2) {
+    return emptyResult('Select at least 2 commits to squash.');
+  }
+
+  for (const oid of uniqueOids) {
+    if (!(await isAncestor(repoRoot, oid, 'HEAD'))) {
+      return emptyResult(
+        `Commit ${oid.slice(0, 7)} is not an ancestor of HEAD. Only commits on the current branch can be squashed.`,
+      );
+    }
+  }
+
+  // Find the oldest selected commit by finding the one with the largest distance to HEAD
+  // (or equivalently, the one that is an ancestor of all others).
+  const counts = await Promise.all(
+    uniqueOids.map(async (oid) => {
+      const countText = await runGitText(repoRoot, ['rev-list', '--count', `${oid}..HEAD`]);
+      return { oid, count: Number.parseInt(countText.trim(), 10) || 0 };
+    }),
+  );
+  counts.sort((a, b) => b.count - a.count);
+  const oldestOid = counts[0].oid;
+
+  const parentsLine = (await runGitText(repoRoot, ['rev-list', '--parents', '-n', '1', oldestOid])).trim();
+  const oldestParts = parentsLine.split(/\s+/);
+  const oldestParents = oldestParts.slice(1);
+  if (oldestParents.length > 1) {
+    return emptyResult('Cannot squash: the oldest selected commit is a merge commit.');
+  }
+
+  const isRoot = oldestParents.length === 0;
+  const baseOid = isRoot ? null : oldestParents[0];
+  const rangeSpec = isRoot ? 'HEAD' : `${baseOid}..HEAD`;
+
+  const rangeOut = await runGitText(repoRoot, ['rev-list', '--reverse', '--parents', rangeSpec]);
+  const rangeCommits: string[] = [];
+  for (const line of rangeOut.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const parts = trimmed.split(/\s+/);
+    const oid = parts[0];
+    const parents = parts.slice(1);
+    if (parents.length > 1) {
+      return emptyResult(
+        `Cannot squash: commit ${oid.slice(0, 7)} in the rebase range is a merge commit.`,
+      );
+    }
+    rangeCommits.push(oid);
+  }
+
+  const selectedSet = new Set(uniqueOids);
+  const orderedOids = rangeCommits.filter((oid) => selectedSet.has(oid));
+  if (orderedOids.length !== uniqueOids.length) {
+    return emptyResult('One or more selected commits could not be ordered linearly from HEAD.');
+  }
+
+  const [hasLocalChanges, hasPushedCommits, commits] = await Promise.all([
+    hasWorkingTreeChanges(repoRoot),
+    checkHasPushedCommits(repoRoot, orderedOids),
+    Promise.all(
+      orderedOids.map(async (oid): Promise<SquashCommitInfo> => {
+        const raw = await runGitText(repoRoot, [
+          'log',
+          '-n',
+          '1',
+          '--format=%h%x00%s%x00%B',
+          oid,
+        ]);
+        const [shortOid, subject, ...rest] = raw.split('\0');
+        const message = rest.join('\0').trim();
+        return {
+          oid,
+          shortOid: shortOid || oid.slice(0, 7),
+          subject: subject || '',
+          message,
+        };
+      }),
+    ),
+  ]);
+
+  const combinedMessage = commits
+    .map((c) => c.message)
+    .filter(Boolean)
+    .join('\n\n');
+
+  return {
+    valid: true,
+    commits,
+    baseOid,
+    isRoot,
+    hasLocalChanges,
+    hasPushedCommits,
+    combinedMessage,
+  };
+}
+
+async function checkHasPushedCommits(repoRoot: string, oids: string[]): Promise<boolean> {
+  try {
+    await runGitText(repoRoot, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+  } catch {
+    return false;
+  }
+
+  const unpushedRaw = await runGitText(repoRoot, ['rev-list', '@{u}..HEAD']);
+  const unpushed = new Set(
+    unpushedRaw
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  return oids.some((oid) => !unpushed.has(oid));
+}
+
+export async function getRebaseState(repoRoot: string): Promise<RebaseState> {
+  const [mergeRel, applyRel] = await Promise.all([
+    runGitText(repoRoot, ['rev-parse', '--git-path', 'rebase-merge']),
+    runGitText(repoRoot, ['rev-parse', '--git-path', 'rebase-apply']),
+  ]);
+
+  const resolveGitPath = (p: string): string => {
+    const trimmed = p.trim();
+    return path.isAbsolute(trimmed) ? trimmed : path.resolve(repoRoot, trimmed);
+  };
+
+  const inProgress =
+    fs.existsSync(resolveGitPath(mergeRel)) || fs.existsSync(resolveGitPath(applyRel));
+  return { inProgress };
+}
+
+export async function squashCommits(
+  repoRoot: string,
+  selectedOids: string[],
+  message: string,
+  options: { autostash?: boolean } = {},
+): Promise<SquashResult> {
+  const inspection = await inspectSquashSelection(repoRoot, selectedOids);
+  if (!inspection.valid) {
+    return {
+      status: 'error',
+      message: inspection.error || 'Invalid squash selection.',
+    };
+  }
+
+  const orderedOids = inspection.commits.map((c) => c.oid);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitrabby-squash-'));
+  const configPath = path.join(tmpDir, 'config.json');
+  const messagePath = path.join(tmpDir, 'message.txt');
+  const seqEditorPath = path.join(tmpDir, 'seq-editor.js');
+  const msgEditorPath = path.join(tmpDir, 'msg-editor.js');
+
+  try {
+    fs.writeFileSync(configPath, JSON.stringify({ selectedOids: orderedOids }), 'utf8');
+    const normalizedMessage = message.trimEnd() + '\n';
+    fs.writeFileSync(messagePath, normalizedMessage, 'utf8');
+
+    const seqEditorScript = `
+const fs = require('node:fs');
+const todoFile = process.argv[2];
+const { selectedOids } = JSON.parse(fs.readFileSync(${JSON.stringify(configPath)}, 'utf8'));
+const content = fs.readFileSync(todoFile, 'utf8');
+const lines = content.split(/\\r?\\n/);
+const selectedLines = new Map();
+
+function matchSelected(oid) {
+  return selectedOids.find((s) => s.startsWith(oid) || oid.startsWith(s)) || null;
+}
+
+for (const line of lines) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    continue;
+  }
+  const match = trimmed.match(/^(?:pick|p|reword|r|edit|e|squash|s|fixup|f)\\s+([0-9a-fA-F]+)(.*)$/);
+  if (!match) {
+    continue;
+  }
+  const oid = match[1];
+  const rest = match[2] || '';
+  const full = matchSelected(oid);
+  if (full) {
+    selectedLines.set(full, { oid, rest });
+  }
+}
+
+const oldest = selectedOids[0];
+let inserted = false;
+
+// Reconstruct in original order by scanning original lines again
+const finalLines = [];
+for (const line of lines) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    continue;
+  }
+  const match = trimmed.match(/^(?:pick|p|reword|r|edit|e|squash|s|fixup|f)\\s+([0-9a-fA-F]+)(.*)$/);
+  if (!match) {
+    finalLines.push(line);
+    continue;
+  }
+  const full = matchSelected(match[1]);
+  if (!full) {
+    finalLines.push(line);
+  } else if (full === oldest && !inserted) {
+    inserted = true;
+    const first = selectedLines.get(oldest);
+    finalLines.push('pick ' + first.oid + first.rest);
+    for (let i = 1; i < selectedOids.length; i += 1) {
+      const next = selectedLines.get(selectedOids[i]);
+      if (next) {
+        finalLines.push('squash ' + next.oid + next.rest);
+      }
+    }
+  }
+}
+
+fs.writeFileSync(todoFile, finalLines.join('\\n') + '\\n', 'utf8');
+`;
+
+    const msgEditorScript = `
+const fs = require('node:fs');
+const targetFile = process.argv[2];
+const msg = fs.readFileSync(${JSON.stringify(messagePath)}, 'utf8');
+fs.writeFileSync(targetFile, msg, 'utf8');
+`;
+
+    fs.writeFileSync(seqEditorPath, seqEditorScript, 'utf8');
+    fs.writeFileSync(msgEditorPath, msgEditorScript, 'utf8');
+
+    const rebaseArgs = ['rebase', '-i'];
+    if (options.autostash) {
+      rebaseArgs.push('--autostash');
+    }
+    if (inspection.isRoot || !inspection.baseOid) {
+      rebaseArgs.push('--root');
+    } else {
+      rebaseArgs.push(inspection.baseOid);
+    }
+
+    await runWriteGit(repoRoot, rebaseArgs, {
+      GIT_SEQUENCE_EDITOR: `node ${JSON.stringify(seqEditorPath)}`,
+      GIT_EDITOR: `node ${JSON.stringify(msgEditorPath)}`,
+    });
+
+    return {
+      status: 'ok',
+      message: `Squashed ${orderedOids.length} commits successfully.`,
+    };
+  } catch (err: unknown) {
+    const state = await getRebaseState(repoRoot).catch(() => ({ inProgress: false }));
+    if (state.inProgress) {
+      return {
+        status: 'conflict',
+        message:
+          'Squash stopped due to merge conflicts. Resolve the conflicts and click Continue Rebase, or click Abort Rebase.',
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'error',
+      message: msg,
+    };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+export async function abortRebase(repoRoot: string): Promise<void> {
+  await runWriteGit(repoRoot, ['rebase', '--abort']);
+}
+
+export async function continueRebase(repoRoot: string): Promise<SquashResult> {
+  try {
+    await runWriteGit(repoRoot, ['rebase', '--continue'], {
+      GIT_EDITOR: 'true',
+    });
+    return {
+      status: 'ok',
+      message: 'Rebase continued and completed successfully.',
+    };
+  } catch (err: unknown) {
+    const state = await getRebaseState(repoRoot).catch(() => ({ inProgress: false }));
+    if (state.inProgress) {
+      return {
+        status: 'conflict',
+        message:
+          'Rebase still has unresolved conflicts. Resolve all conflicted files and stage them before continuing.',
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'error',
+      message: msg,
+    };
+  }
+}

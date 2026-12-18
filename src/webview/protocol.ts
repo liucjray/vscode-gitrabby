@@ -8,6 +8,13 @@ import {
   RefsSnapshot,
   RepoInfo,
 } from '../git/types';
+import {
+  RebaseState,
+  ResetInspection,
+  ResetMode,
+  SquashInspection,
+  SquashResult,
+} from '../git/writeService';
 
 export type WebviewToHostMessage =
   | { type: 'ready' }
@@ -27,7 +34,20 @@ export type WebviewToHostMessage =
       parentOid?: string;
       change: FileChange;
     }
-  | { type: 'refresh'; repoId?: string; filter?: LogFilter };
+  | { type: 'refresh'; repoId?: string; filter?: LogFilter }
+  | { type: 'inspectReset'; repoId: string; targetOid: string }
+  | { type: 'executeReset'; repoId: string; targetOid: string; mode: ResetMode }
+  | { type: 'inspectSquash'; repoId: string; selectedOids: string[] }
+  | {
+      type: 'executeSquash';
+      repoId: string;
+      selectedOids: string[];
+      message: string;
+      autostash: boolean;
+    }
+  | { type: 'continueRebase'; repoId: string }
+  | { type: 'abortRebase'; repoId: string }
+  | { type: 'copyToClipboard'; text: string };
 
 export type HostToWebviewMessage =
   | { type: 'init'; repos: RepoInfo[]; activeRepoId: string | null }
@@ -42,4 +62,9 @@ export type HostToWebviewMessage =
       activeParentOid?: string;
     }
   | { type: 'loading'; area: 'log' | 'details'; active: boolean }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'rebaseState'; repoId: string; state: RebaseState }
+  | { type: 'resetInspected'; repoId: string; inspection: ResetInspection }
+  | { type: 'resetCompleted'; repoId: string; targetOid: string; mode: ResetMode }
+  | { type: 'squashInspected'; repoId: string; inspection: SquashInspection }
+  | { type: 'squashResult'; repoId: string; result: SquashResult };
