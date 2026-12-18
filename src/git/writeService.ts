@@ -72,6 +72,22 @@ export interface OperationState {
   revertInProgress: boolean;
 }
 
+export interface DropCommitInfo {
+  oid: string;
+  shortOid: string;
+  subject: string;
+}
+
+export interface DropInspection {
+  valid: boolean;
+  error?: string;
+  commits: DropCommitInfo[];
+  baseOid: string | null;
+  isRoot: boolean;
+  hasLocalChanges: boolean;
+  hasPushedCommits: boolean;
+}
+
 async function runWriteGit(
   cwd: string,
   args: string[],
@@ -154,36 +170,47 @@ export async function resetBranch(
   await runWriteGit(repoRoot, ['reset', `--${mode}`, targetOid]);
 }
 
-export async function inspectSquashSelection(
+interface LinearRebaseRangeResult {
+  valid: boolean;
+  error?: string;
+  orderedOids: string[];
+  rangeCommits: string[];
+  baseOid: string | null;
+  isRoot: boolean;
+  hasLocalChanges: boolean;
+  hasPushedCommits: boolean;
+}
+
+async function inspectLinearRebaseRange(
   repoRoot: string,
   selectedOids: string[],
-): Promise<SquashInspection> {
+  minCount: number,
+  actionVerb: string,
+): Promise<LinearRebaseRangeResult> {
   const uniqueOids = Array.from(new Set(selectedOids.filter(Boolean)));
-  const emptyResult = (error: string): SquashInspection => ({
+  const fail = (error: string): LinearRebaseRangeResult => ({
     valid: false,
     error,
-    commits: [],
+    orderedOids: [],
+    rangeCommits: [],
     baseOid: null,
     isRoot: false,
     hasLocalChanges: false,
     hasPushedCommits: false,
-    combinedMessage: '',
   });
 
-  if (uniqueOids.length < 2) {
-    return emptyResult('Select at least 2 commits to squash.');
+  if (uniqueOids.length < minCount) {
+    return fail(`Select at least ${minCount} commit${minCount === 1 ? '' : 's'} to ${actionVerb}.`);
   }
 
   for (const oid of uniqueOids) {
     if (!(await isAncestor(repoRoot, oid, 'HEAD'))) {
-      return emptyResult(
-        `Commit ${oid.slice(0, 7)} is not an ancestor of HEAD. Only commits on the current branch can be squashed.`,
+      return fail(
+        `Commit ${oid.slice(0, 7)} is not an ancestor of HEAD. Only commits on the current branch can be ${actionVerb === 'drop' ? 'dropped' : 'squashed'}.`,
       );
     }
   }
 
-  // Find the oldest selected commit by finding the one with the largest distance to HEAD
-  // (or equivalently, the one that is an ancestor of all others).
   const counts = await Promise.all(
     uniqueOids.map(async (oid) => {
       const countText = await runGitText(repoRoot, ['rev-list', '--count', `${oid}..HEAD`]);
@@ -194,10 +221,9 @@ export async function inspectSquashSelection(
   const oldestOid = counts[0].oid;
 
   const parentsLine = (await runGitText(repoRoot, ['rev-list', '--parents', '-n', '1', oldestOid])).trim();
-  const oldestParts = parentsLine.split(/\s+/);
-  const oldestParents = oldestParts.slice(1);
+  const oldestParents = parentsLine.split(/\s+/).slice(1);
   if (oldestParents.length > 1) {
-    return emptyResult('Cannot squash: the oldest selected commit is a merge commit.');
+    return fail(`Cannot ${actionVerb}: the oldest selected commit is a merge commit.`);
   }
 
   const isRoot = oldestParents.length === 0;
@@ -215,8 +241,8 @@ export async function inspectSquashSelection(
     const oid = parts[0];
     const parents = parts.slice(1);
     if (parents.length > 1) {
-      return emptyResult(
-        `Cannot squash: commit ${oid.slice(0, 7)} in the rebase range is a merge commit.`,
+      return fail(
+        `Cannot ${actionVerb}: commit ${oid.slice(0, 7)} in the rebase range is a merge commit.`,
       );
     }
     rangeCommits.push(oid);
@@ -225,32 +251,62 @@ export async function inspectSquashSelection(
   const selectedSet = new Set(uniqueOids);
   const orderedOids = rangeCommits.filter((oid) => selectedSet.has(oid));
   if (orderedOids.length !== uniqueOids.length) {
-    return emptyResult('One or more selected commits could not be ordered linearly from HEAD.');
+    return fail('One or more selected commits could not be ordered linearly from HEAD.');
   }
 
-  const [hasLocalChanges, hasPushedCommits, commits] = await Promise.all([
+  const [hasLocalChanges, hasPushedCommits] = await Promise.all([
     hasWorkingTreeChanges(repoRoot),
     checkHasPushedCommits(repoRoot, orderedOids),
-    Promise.all(
-      orderedOids.map(async (oid): Promise<SquashCommitInfo> => {
-        const raw = await runGitText(repoRoot, [
-          'log',
-          '-n',
-          '1',
-          '--format=%h%x00%s%x00%B',
-          oid,
-        ]);
-        const [shortOid, subject, ...rest] = raw.split('\0');
-        const message = rest.join('\0').trim();
-        return {
-          oid,
-          shortOid: shortOid || oid.slice(0, 7),
-          subject: subject || '',
-          message,
-        };
-      }),
-    ),
   ]);
+
+  return {
+    valid: true,
+    orderedOids,
+    rangeCommits,
+    baseOid,
+    isRoot,
+    hasLocalChanges,
+    hasPushedCommits,
+  };
+}
+
+export async function inspectSquashSelection(
+  repoRoot: string,
+  selectedOids: string[],
+): Promise<SquashInspection> {
+  const range = await inspectLinearRebaseRange(repoRoot, selectedOids, 2, 'squash');
+  if (!range.valid) {
+    return {
+      valid: false,
+      error: range.error,
+      commits: [],
+      baseOid: null,
+      isRoot: false,
+      hasLocalChanges: false,
+      hasPushedCommits: false,
+      combinedMessage: '',
+    };
+  }
+
+  const commits = await Promise.all(
+    range.orderedOids.map(async (oid): Promise<SquashCommitInfo> => {
+      const raw = await runGitText(repoRoot, [
+        'log',
+        '-n',
+        '1',
+        '--format=%h%x00%s%x00%B',
+        oid,
+      ]);
+      const [shortOid, subject, ...rest] = raw.split('\0');
+      const message = rest.join('\0').trim();
+      return {
+        oid,
+        shortOid: shortOid || oid.slice(0, 7),
+        subject: subject || '',
+        message,
+      };
+    }),
+  );
 
   const combinedMessage = commits
     .map((c) => c.message)
@@ -260,11 +316,62 @@ export async function inspectSquashSelection(
   return {
     valid: true,
     commits,
-    baseOid,
-    isRoot,
-    hasLocalChanges,
-    hasPushedCommits,
+    baseOid: range.baseOid,
+    isRoot: range.isRoot,
+    hasLocalChanges: range.hasLocalChanges,
+    hasPushedCommits: range.hasPushedCommits,
     combinedMessage,
+  };
+}
+
+export async function inspectDropSelection(
+  repoRoot: string,
+  selectedOids: string[],
+): Promise<DropInspection> {
+  const range = await inspectLinearRebaseRange(repoRoot, selectedOids, 1, 'drop');
+  if (!range.valid) {
+    return {
+      valid: false,
+      error: range.error?.replace('squashped', 'squashed').replace('droppped', 'dropped'),
+      commits: [],
+      baseOid: null,
+      isRoot: false,
+      hasLocalChanges: false,
+      hasPushedCommits: false,
+    };
+  }
+
+  if (range.isRoot && range.orderedOids.length >= range.rangeCommits.length) {
+    return {
+      valid: false,
+      error: 'Cannot drop all commits on the current branch.',
+      commits: [],
+      baseOid: null,
+      isRoot: true,
+      hasLocalChanges: range.hasLocalChanges,
+      hasPushedCommits: range.hasPushedCommits,
+    };
+  }
+
+  const commits = await Promise.all(
+    range.orderedOids.map(async (oid): Promise<DropCommitInfo> => {
+      const raw = await runGitText(repoRoot, ['log', '-n', '1', '--format=%h%x00%s', oid]);
+      const [shortOid, subject] = raw.replace(/\r?\n$/, '').split('\0');
+      return {
+        oid,
+        shortOid: shortOid || oid.slice(0, 7),
+        subject: subject || '',
+      };
+    }),
+  );
+
+  return {
+    valid: true,
+    commits,
+    baseOid: range.baseOid,
+    isRoot: range.isRoot,
+    hasLocalChanges: range.hasLocalChanges,
+    hasPushedCommits: range.hasPushedCommits,
   };
 }
 
@@ -663,5 +770,99 @@ export async function continueRevert(repoRoot: string): Promise<SquashResult> {
       status: 'error',
       message: msg,
     };
+  }
+}
+
+export async function dropCommits(
+  repoRoot: string,
+  selectedOids: string[],
+  options: { autostash?: boolean } = {},
+): Promise<SquashResult> {
+  const inspection = await inspectDropSelection(repoRoot, selectedOids);
+  if (!inspection.valid) {
+    return {
+      status: 'error',
+      message: inspection.error || 'Invalid drop selection.',
+    };
+  }
+
+  const orderedOids = inspection.commits.map((c) => c.oid);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitrabby-drop-'));
+  const configPath = path.join(tmpDir, 'config.json');
+  const seqEditorPath = path.join(tmpDir, 'seq-editor.js');
+
+  try {
+    fs.writeFileSync(configPath, JSON.stringify({ selectedOids: orderedOids }), 'utf8');
+
+    const seqEditorScript = `
+const fs = require('node:fs');
+const todoFile = process.argv[2];
+const { selectedOids } = JSON.parse(fs.readFileSync(${JSON.stringify(configPath)}, 'utf8'));
+const content = fs.readFileSync(todoFile, 'utf8');
+const lines = content.split(/\\r?\\n/);
+
+function isSelected(oid) {
+  return selectedOids.some((s) => s.startsWith(oid) || oid.startsWith(s));
+}
+
+const finalLines = [];
+for (const line of lines) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    continue;
+  }
+  const match = trimmed.match(/^(?:pick|p|reword|r|edit|e|squash|s|fixup|f)\\s+([0-9a-fA-F]+)(.*)$/);
+  if (!match) {
+    finalLines.push(line);
+    continue;
+  }
+  if (isSelected(match[1])) {
+    finalLines.push('drop ' + match[1] + (match[2] || ''));
+  } else {
+    finalLines.push(line);
+  }
+}
+
+fs.writeFileSync(todoFile, finalLines.join('\\n') + '\\n', 'utf8');
+`;
+
+    fs.writeFileSync(seqEditorPath, seqEditorScript, 'utf8');
+
+    const rebaseArgs = ['rebase', '-i'];
+    if (options.autostash) {
+      rebaseArgs.push('--autostash');
+    }
+    if (inspection.isRoot || !inspection.baseOid) {
+      rebaseArgs.push('--root');
+    } else {
+      rebaseArgs.push(inspection.baseOid);
+    }
+
+    await runWriteGit(repoRoot, rebaseArgs, {
+      GIT_SEQUENCE_EDITOR: `node ${JSON.stringify(seqEditorPath)}`,
+      GIT_EDITOR: 'true',
+    });
+
+    const count = orderedOids.length;
+    return {
+      status: 'ok',
+      message: `Dropped ${count} commit${count === 1 ? '' : 's'} successfully.`,
+    };
+  } catch (err: unknown) {
+    const state = await getRebaseState(repoRoot).catch(() => ({ inProgress: false }));
+    if (state.inProgress) {
+      return {
+        status: 'conflict',
+        message:
+          'Drop stopped due to merge conflicts. Resolve the conflicts and click Continue Rebase, or click Abort Rebase.',
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'error',
+      message: msg,
+    };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }

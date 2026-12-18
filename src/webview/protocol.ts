@@ -9,6 +9,7 @@ import {
   RepoInfo,
 } from '../git/types';
 import {
+  DropInspection,
   OperationState,
   ResetInspection,
   ResetMode,
@@ -63,6 +64,8 @@ export type WebviewToHostMessage =
     }
   | { type: 'continueRevert'; repoId: string }
   | { type: 'abortRevert'; repoId: string }
+  | { type: 'inspectDrop'; repoId: string; selectedOids: string[] }
+  | { type: 'executeDrop'; repoId: string; selectedOids: string[]; autostash: boolean }
   | { type: 'copyToClipboard'; text: string };
 
 export type HostToWebviewMessage =
@@ -85,4 +88,6 @@ export type HostToWebviewMessage =
   | { type: 'squashInspected'; repoId: string; inspection: SquashInspection }
   | { type: 'squashResult'; repoId: string; result: SquashResult }
   | { type: 'revertInspected'; repoId: string; inspection: RevertInspection }
-  | { type: 'revertResult'; repoId: string; result: SquashResult };
+  | { type: 'revertResult'; repoId: string; result: SquashResult }
+  | { type: 'dropInspected'; repoId: string; inspection: DropInspection }
+  | { type: 'dropResult'; repoId: string; result: SquashResult };

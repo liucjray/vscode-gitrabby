@@ -7,9 +7,11 @@ import { after, describe, it } from 'node:test';
 import {
   abortRebase,
   abortRevert,
+  dropCommits,
   getOperationState,
   getRebaseState,
   getRevertState,
+  inspectDropSelection,
   inspectResetTarget,
   inspectRevertSelection,
   inspectSquashSelection,
@@ -269,5 +271,91 @@ describe('git writeService', () => {
     assert.equal(afterState.inProgress, false);
     assert.equal(git(repo, ['rev-parse', 'HEAD']), c2);
     assert.equal(fs.readFileSync(path.join(repo, 'conflict.txt'), 'utf8'), 'change2\n');
+  });
+
+  it('drops a single HEAD commit and a middle commit while preserving subsequent commits', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'base.txt', 'base\n', 'Base');
+    const c1 = commitFile(repo, 'a.txt', 'a\n', 'Commit A');
+    const c2 = commitFile(repo, 'b.txt', 'b\n', 'Commit B');
+    const c3 = commitFile(repo, 'c.txt', 'c\n', 'Commit C');
+
+    // Drop HEAD (c3)
+    const resHead = await dropCommits(repo, [c3]);
+    assert.equal(resHead.status, 'ok');
+    assert.equal(fs.existsSync(path.join(repo, 'c.txt')), false);
+    assert.deepEqual(git(repo, ['log', '--format=%s']).split('\n'), ['Commit B', 'Commit A', 'Base']);
+
+    // Drop middle commit (c1) while keeping c2 (Commit B)
+    const resMid = await dropCommits(repo, [c1]);
+    assert.equal(resMid.status, 'ok');
+    assert.equal(fs.existsSync(path.join(repo, 'a.txt')), false);
+    assert.equal(fs.readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'b\n');
+    assert.deepEqual(git(repo, ['log', '--format=%s']).split('\n'), ['Commit B', 'Base']);
+    assert.notEqual(c2, '');
+  });
+
+  it('drops multiple non-contiguous commits cleanly', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'base.txt', 'base\n', 'Base');
+    const c1 = commitFile(repo, 'f1.txt', '1\n', 'Drop 1');
+    commitFile(repo, 'f2.txt', '2\n', 'Keep 2');
+    const c3 = commitFile(repo, 'f3.txt', '3\n', 'Drop 3');
+    commitFile(repo, 'f4.txt', '4\n', 'Keep 4');
+
+    const res = await dropCommits(repo, [c3, c1]);
+    assert.equal(res.status, 'ok');
+    assert.deepEqual(git(repo, ['log', '--format=%s']).split('\n'), ['Keep 4', 'Keep 2', 'Base']);
+    assert.equal(fs.existsSync(path.join(repo, 'f1.txt')), false);
+    assert.equal(fs.existsSync(path.join(repo, 'f3.txt')), false);
+    assert.equal(fs.readFileSync(path.join(repo, 'f2.txt'), 'utf8'), '2\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'f4.txt'), 'utf8'), '4\n');
+  });
+
+  it('rejects dropping non-HEAD commits, merge commits, and the only commit in repo', async () => {
+    // Only commit in repo
+    const soloRepo = createTempRepo();
+    const onlyCommit = commitFile(soloRepo, 'only.txt', 'only\n', 'Only commit');
+    const soloCheck = await inspectDropSelection(soloRepo, [onlyCommit]);
+    assert.equal(soloCheck.valid, false);
+    assert.match(soloCheck.error || '', /all commits/i);
+
+    // Non-HEAD and merge commit
+    const repo = createTempRepo();
+    const base = commitFile(repo, 'base.txt', 'base\n', 'Base');
+    git(repo, ['checkout', '-b', 'side']);
+    const sideCommit = commitFile(repo, 'side.txt', 'side\n', 'Side');
+
+    git(repo, ['checkout', 'main']);
+    commitFile(repo, 'main.txt', 'main\n', 'Main');
+
+    const nonHeadCheck = await inspectDropSelection(repo, [sideCommit]);
+    assert.equal(nonHeadCheck.valid, false);
+    assert.match(nonHeadCheck.error || '', /not an ancestor of HEAD/i);
+
+    git(repo, ['merge', '--no-ff', 'side', '-m', 'Merge side']);
+    const mergeCheck = await inspectDropSelection(repo, [base]);
+    assert.equal(mergeCheck.valid, false);
+    assert.match(mergeCheck.error || '', /merge commit/i);
+  });
+
+  it('handles drop conflicts cleanly and restores original HEAD on abortRebase', async () => {
+    const repo = createTempRepo();
+    commitFile(repo, 'shared.txt', 'base\n', 'Base');
+    const c1 = commitFile(repo, 'shared.txt', 'from-c1\n', 'Edit 1');
+    const c2 = commitFile(repo, 'shared.txt', 'from-c1\nline2-in-c2\n', 'Edit 2');
+
+    // Dropping c1 while c2 builds on c1's line triggers a conflict
+    const res = await dropCommits(repo, [c1]);
+    assert.equal(res.status, 'conflict');
+
+    const stateDuring = await getRebaseState(repo);
+    assert.equal(stateDuring.inProgress, true);
+
+    await abortRebase(repo);
+    const stateAfter = await getRebaseState(repo);
+    assert.equal(stateAfter.inProgress, false);
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), c2);
+    assert.equal(fs.readFileSync(path.join(repo, 'shared.txt'), 'utf8'), 'from-c1\nline2-in-c2\n');
   });
 });

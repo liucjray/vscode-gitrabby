@@ -21,6 +21,8 @@ describe('webviewHtml', () => {
     assert.ok(html.includes('id="resetModal"'));
     assert.ok(html.includes('id="squashModal"'));
     assert.ok(html.includes('id="revertModal"'));
+    assert.ok(html.includes('id="dropModal"'));
+    assert.ok(html.includes('id="ctxDropBtn"'));
     assert.ok(html.includes('id="rebaseBanner"'));
     assert.ok(html.includes('id="revertBanner"'));
     assert.ok(html.indexOf('id="filesList"') < html.indexOf('id="detailsHeader"'));

@@ -1297,6 +1297,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     <button id="ctxResetBtn" class="context-menu-item" type="button" role="menuitem">Reset Current Branch to Here...</button>
     <button id="ctxSquashBtn" class="context-menu-item" type="button" role="menuitem">Squash Commits...</button>
     <button id="ctxRevertBtn" class="context-menu-item" type="button" role="menuitem">Revert Commit...</button>
+    <button id="ctxDropBtn" class="context-menu-item" type="button" role="menuitem">Drop Commit...</button>
     <div class="context-menu-sep"></div>
     <button id="ctxCopyHashBtn" class="context-menu-item" type="button" role="menuitem">Copy Revision Number</button>
   </div>
@@ -1400,6 +1401,29 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     </div>
   </div>
 
+  <div id="dropModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dropModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="dropModalTitle">Drop Commit</span>
+      </div>
+      <div class="modal-body">
+        <div id="dropSummary" class="modal-summary"></div>
+        <div id="dropPushedWarning" class="modal-warning">
+          Already pushed to remote — force push will be needed after dropping.
+        </div>
+        <div id="dropError" class="modal-error"></div>
+        <label class="modal-checkbox">
+          <input id="dropAutostashCheck" type="checkbox" />
+          <span>Auto-stash local changes</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="dropCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="dropConfirmBtn" class="btn btn-danger" type="button">Drop</button>
+      </div>
+    </div>
+  </div>
+
   <script nonce="${nonce}">
     (function () {
       const vscode = typeof acquireVsCodeApi === 'function'
@@ -1437,6 +1461,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         resetInspection: null,
         squashInspection: null,
         revertInspection: null,
+        dropInspection: null,
         filter: { search: '', regex: false, matchCase: false, since: '', sinceLabel: 'All', refs: [], author: '' },
         details: null,
         changes: [],
@@ -1486,6 +1511,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         ctxResetBtn: document.getElementById('ctxResetBtn'),
         ctxSquashBtn: document.getElementById('ctxSquashBtn'),
         ctxRevertBtn: document.getElementById('ctxRevertBtn'),
+        ctxDropBtn: document.getElementById('ctxDropBtn'),
         ctxCopyHashBtn: document.getElementById('ctxCopyHashBtn'),
         fileContextMenu: document.getElementById('fileContextMenu'),
         ctxFileJumpBtn: document.getElementById('ctxFileJumpBtn'),
@@ -1512,6 +1538,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         revertNoCommitCheck: document.getElementById('revertNoCommitCheck'),
         revertCancelBtn: document.getElementById('revertCancelBtn'),
         revertConfirmBtn: document.getElementById('revertConfirmBtn'),
+        dropModal: document.getElementById('dropModal'),
+        dropModalTitle: document.getElementById('dropModalTitle'),
+        dropSummary: document.getElementById('dropSummary'),
+        dropPushedWarning: document.getElementById('dropPushedWarning'),
+        dropError: document.getElementById('dropError'),
+        dropAutostashCheck: document.getElementById('dropAutostashCheck'),
+        dropCancelBtn: document.getElementById('dropCancelBtn'),
+        dropConfirmBtn: document.getElementById('dropConfirmBtn'),
         refsSearchInput: document.getElementById('refsSearchInput'),
         refsTree: document.getElementById('refsTree'),
         logList: document.getElementById('logList'),
@@ -2455,6 +2489,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         el.ctxSquashBtn.textContent = count >= 2 ? 'Squash ' + count + ' Commits...' : 'Squash Commits...';
         el.ctxRevertBtn.disabled = count < 1;
         el.ctxRevertBtn.textContent = count >= 2 ? 'Revert ' + count + ' Commits...' : 'Revert Commit...';
+        el.ctxDropBtn.disabled = count < 1;
+        el.ctxDropBtn.textContent = count >= 2 ? 'Drop ' + count + ' Commits...' : 'Drop Commit...';
         el.ctxCopyHashBtn.disabled = count < 1;
 
         el.commitContextMenu.classList.add('visible');
@@ -2575,6 +2611,48 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         el.revertModal.classList.add('visible');
       }
 
+      function closeDropModal() {
+        el.dropModal.classList.remove('visible');
+        state.dropInspection = null;
+      }
+
+      function openDropModal(inspection) {
+        state.dropInspection = inspection;
+        const count = inspection.commits ? inspection.commits.length : 0;
+        el.dropModalTitle.textContent = count >= 2 ? 'Drop ' + count + ' Commits' : 'Drop Commit';
+
+        if (!inspection.valid) {
+          el.dropSummary.textContent = 'Drop Commit';
+          el.dropPushedWarning.classList.remove('visible');
+          el.dropError.textContent = inspection.error || 'Selected commit(s) cannot be dropped.';
+          el.dropError.classList.add('visible');
+          el.dropAutostashCheck.checked = false;
+          el.dropAutostashCheck.disabled = true;
+          el.dropConfirmBtn.disabled = true;
+        } else {
+          if (count === 1) {
+            const c = inspection.commits[0];
+            el.dropSummary.innerHTML =
+              'Permanently drop commit <code>' + escapeHtml(c.shortOid) + '</code> — ' + escapeHtml(c.subject);
+          } else {
+            const items = inspection.commits
+              .map((c) => '<li><code>' + escapeHtml(c.shortOid) + '</code> ' + escapeHtml(c.subject) + '</li>')
+              .join('');
+            el.dropSummary.innerHTML =
+              '<div>Permanently drop <strong>' + count + '</strong> commits:</div>' +
+              '<ul class="revert-commit-list">' + items + '</ul>';
+          }
+          el.dropPushedWarning.classList.toggle('visible', !!inspection.hasPushedCommits);
+          el.dropError.classList.remove('visible');
+          el.dropError.textContent = '';
+          el.dropAutostashCheck.disabled = false;
+          el.dropAutostashCheck.checked = !!inspection.hasLocalChanges;
+          el.dropConfirmBtn.disabled = false;
+        }
+
+        el.dropModal.classList.add('visible');
+      }
+
       el.logList.addEventListener('click', (event) => {
         hideContextMenu();
         const row = event.target.closest('.commit-row');
@@ -2612,6 +2690,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           closeResetModal();
           closeSquashModal();
           closeRevertModal();
+          closeDropModal();
           return;
         }
         if (event.key === 'F4' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -2619,7 +2698,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           const modalOpen =
             el.resetModal.classList.contains('visible') ||
             el.squashModal.classList.contains('visible') ||
-            el.revertModal.classList.contains('visible');
+            el.revertModal.classList.contains('visible') ||
+            el.dropModal.classList.contains('visible');
           if (!modalOpen && tag !== 'input' && tag !== 'textarea' && tag !== 'select' && state.selectedFileIndex >= 0) {
             event.preventDefault();
             openSourceFileByIndex(state.selectedFileIndex);
@@ -2654,6 +2734,17 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         if (state.activeRepoId && state.selectedOids.length >= 1) {
           vscode.postMessage({
             type: 'inspectRevert',
+            repoId: state.activeRepoId,
+            selectedOids: state.selectedOids.slice()
+          });
+        }
+      });
+
+      el.ctxDropBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length >= 1) {
+          vscode.postMessage({
+            type: 'inspectDrop',
             repoId: state.activeRepoId,
             selectedOids: state.selectedOids.slice()
           });
@@ -2739,6 +2830,18 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       el.abortRevertBtn.addEventListener('click', () => {
         if (!state.activeRepoId) return;
         vscode.postMessage({ type: 'abortRevert', repoId: state.activeRepoId });
+      });
+
+      el.dropCancelBtn.addEventListener('click', closeDropModal);
+      el.dropConfirmBtn.addEventListener('click', () => {
+        if (!state.activeRepoId || !state.dropInspection || !state.dropInspection.valid) return;
+        el.dropConfirmBtn.disabled = true;
+        vscode.postMessage({
+          type: 'executeDrop',
+          repoId: state.activeRepoId,
+          selectedOids: state.dropInspection.commits.map((c) => c.oid),
+          autostash: !!el.dropAutostashCheck.checked
+        });
       });
 
       el.logList.addEventListener('keydown', (event) => {
@@ -3065,6 +3168,27 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
                 el.revertError.textContent = msg.result.message || 'Revert failed.';
                 el.revertError.classList.add('visible');
                 el.revertConfirmBtn.disabled = false;
+              }
+            }
+            break;
+          case 'dropInspected':
+            if (msg.repoId === state.activeRepoId && msg.inspection) {
+              openDropModal(msg.inspection);
+            }
+            break;
+          case 'dropResult':
+            if (msg.repoId === state.activeRepoId && msg.result) {
+              if (msg.result.status === 'ok') {
+                closeDropModal();
+              } else if (msg.result.status === 'conflict') {
+                closeDropModal();
+                state.rebaseInProgress = true;
+                el.rebaseBanner.classList.add('visible');
+                showError(msg.result.message);
+              } else {
+                el.dropError.textContent = msg.result.message || 'Drop failed.';
+                el.dropError.classList.add('visible');
+                el.dropConfirmBtn.disabled = false;
               }
             }
             break;

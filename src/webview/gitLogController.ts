@@ -11,7 +11,9 @@ import {
   abortRevert,
   continueRebase,
   continueRevert,
+  dropCommits,
   getOperationState,
+  inspectDropSelection,
   inspectResetTarget,
   inspectRevertSelection,
   inspectSquashSelection,
@@ -482,6 +484,44 @@ export class GitLogController implements vscode.Disposable {
           await abortRevert(repo.root);
           await this.loadRepoData(msg.repoId, this.lastFilter);
           void vscode.window.showInformationMessage('GitRabby: Revert aborted.');
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'inspectDrop': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const inspection = await inspectDropSelection(repo.root, msg.selectedOids);
+          this.post({ type: 'dropInspected', repoId: msg.repoId, inspection });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'executeDrop': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const result = await dropCommits(repo.root, msg.selectedOids, {
+            autostash: msg.autostash,
+          });
+          this.post({ type: 'dropResult', repoId: msg.repoId, result });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          if (result.status === 'ok') {
+            void vscode.window.showInformationMessage(`GitRabby: ${result.message}`);
+          } else if (result.status === 'conflict') {
+            void vscode.window.showWarningMessage(`GitRabby: ${result.message}`);
+          }
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });
