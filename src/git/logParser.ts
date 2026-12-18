@@ -1,5 +1,5 @@
 import { runGit, runGitText } from './gitRunner';
-import { BranchRef, Commit, LogFilter, RefBadge, RefsSnapshot } from './types';
+import { AuthorInfo, BranchRef, Commit, CurrentUserInfo, LogFilter, RefBadge, RefsSnapshot } from './types';
 
 export const DEFAULT_HISTORY_LIMIT = 1000;
 
@@ -182,7 +182,7 @@ export async function loadCommits(
   const limit = filter.limit && filter.limit > 0 ? filter.limit : DEFAULT_HISTORY_LIMIT;
   const args = [
     'log',
-    '--topo-order',
+    '--date-order',
     `--max-count=${limit + 1}`,
     '--no-show-signature',
     '--no-notes',
@@ -198,10 +198,13 @@ export async function loadCommits(
   ];
 
   if (filter.author && filter.author.trim()) {
-    args.push(`--author=${filter.author.trim()}`, '--regexp-ignore-case');
+    args.push(`--author=${filter.author.trim()}`, '--regexp-ignore-case', '--fixed-strings');
   }
 
-  if (filter.ref && filter.ref.trim()) {
+  const selectedRefs = filter.refs?.map((r) => r.trim()).filter(Boolean) ?? [];
+  if (selectedRefs.length > 0) {
+    args.push(...selectedRefs, '--');
+  } else if (filter.ref && filter.ref.trim()) {
     args.push(filter.ref.trim(), '--');
   } else {
     args.push('--branches', '--remotes', '--tags', '--ignore-missing', 'HEAD', '--');
@@ -275,5 +278,54 @@ export async function loadRefs(repoRoot: string): Promise<RefsSnapshot> {
     headOid,
     detached,
     refs,
+  };
+}
+
+export function parseShortlogAuthors(raw: string): AuthorInfo[] {
+  const authors: AuthorInfo[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const match = line.match(/^\s*(\d+)\t(.+?)\s+<([^>]*)>\s*$/);
+    if (!match) {
+      continue;
+    }
+    const commits = Number.parseInt(match[1], 10);
+    const name = sanitizeControlChars(match[2].trim());
+    const email = sanitizeControlChars(match[3].trim());
+    if (!name && !email) {
+      continue;
+    }
+    authors.push({
+      name: name || email,
+      email,
+      commits: Number.isFinite(commits) ? commits : 0,
+    });
+  }
+  return authors;
+}
+
+async function readGitConfigValue(repoRoot: string, key: string): Promise<string | undefined> {
+  try {
+    const value = (await runGitText(repoRoot, ['config', '--get', key])).trim();
+    return value ? sanitizeControlChars(value) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function loadAuthors(
+  repoRoot: string,
+): Promise<{ authors: AuthorInfo[]; currentUser: CurrentUserInfo }> {
+  const [rawShortlog, userName, userEmail] = await Promise.all([
+    runGitText(repoRoot, ['shortlog', '-sne', '--all']).catch(() => ''),
+    readGitConfigValue(repoRoot, 'user.name'),
+    readGitConfigValue(repoRoot, 'user.email'),
+  ]);
+
+  return {
+    authors: parseShortlogAuthors(rawShortlog),
+    currentUser: {
+      name: userName,
+      email: userEmail,
+    },
   };
 }

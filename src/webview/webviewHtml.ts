@@ -95,47 +95,207 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       min-width: 140px;
     }
 
-    .author-input {
-      width: 140px;
-    }
-
-    .ref-pill {
+    .filter-dropdown-wrap {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .filter-pill-btn {
       height: 24px;
       padding: 0 8px;
+      background: var(--btn-bg);
+      color: var(--btn-fg);
+      border: 1px solid var(--input-border);
+      border-radius: 3px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 210px;
+      white-space: nowrap;
+    }
+
+    .filter-pill-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .filter-pill-btn.active {
       background: var(--bg-selected);
       color: var(--fg-selected);
-      border-radius: 3px;
-      font-size: 11px;
+      border-color: var(--focus-border);
+    }
+
+    .filter-pill-prefix {
+      opacity: 0.78;
+    }
+
+    .filter-pill-value {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-weight: 500;
-      max-width: 180px;
     }
 
-    .ref-pill.hidden {
+    .filter-pill-caret {
+      font-size: 10px;
+      opacity: 0.8;
+    }
+
+    .filter-pill-clear {
       display: none;
+      margin-left: 2px;
+      padding: 0 3px;
+      border-radius: 2px;
+      font-size: 13px;
+      line-height: 16px;
+      opacity: 0.85;
     }
 
-    .ref-pill-label {
+    .filter-pill-btn.active .filter-pill-clear {
+      display: inline-block;
+    }
+
+    .filter-pill-clear:hover {
+      background: rgba(255, 255, 255, 0.18);
+      opacity: 1;
+    }
+
+    .filter-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 200;
+      width: 280px;
+      max-height: 360px;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--focus-border);
+      border-radius: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .filter-dropdown.open {
+      display: flex;
+    }
+
+    #authorDropdown {
+      left: auto;
+      right: 0;
+    }
+
+    .filter-dropdown-search-wrap {
+      padding: 6px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .filter-dropdown-search {
+      width: 100%;
+      height: 24px;
+      padding: 0 7px;
+      background: var(--input-bg);
+      color: var(--input-fg);
+      border: 1px solid var(--input-border);
+      border-radius: 3px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .filter-dropdown-search:focus {
+      border-color: var(--focus-border);
+    }
+
+    .filter-dropdown-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+
+    .dropdown-group-label {
+      padding: 4px 10px 2px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--fg-muted);
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .dropdown-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .dropdown-item.selected {
+      background: var(--bg-selected);
+      color: var(--fg-selected);
+    }
+
+    .dropdown-item-check {
+      width: 14px;
+      height: 14px;
+      border: 1px solid var(--input-border);
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      flex-shrink: 0;
+      background: var(--input-bg);
+    }
+
+    .dropdown-item.selected .dropdown-item-check {
+      background: var(--focus-border);
+      border-color: var(--focus-border);
+      color: #ffffff;
+    }
+
+    .dropdown-item-main {
+      flex: 1;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .ref-pill-clear {
-      cursor: pointer;
-      border: none;
-      background: transparent;
-      color: inherit;
-      padding: 0 2px;
-      font-size: 13px;
-      line-height: 1;
+    .dropdown-item-sub {
+      color: var(--fg-muted);
+      font-size: 11px;
+      margin-left: 4px;
+    }
+
+    .dropdown-item.selected .dropdown-item-sub {
+      color: var(--fg-selected);
       opacity: 0.85;
     }
 
-    .ref-pill-clear:hover {
-      opacity: 1;
+    .dropdown-item-count {
+      font-size: 10px;
+      color: var(--fg-muted);
+      background: var(--badge-bg);
+      padding: 0 5px;
+      border-radius: 8px;
+      line-height: 16px;
+      flex-shrink: 0;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
     }
 
     .btn {
@@ -367,9 +527,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       display: flex;
       align-items: center;
       height: var(--row-height);
-      padding: 0 8px 0 4px;
+      padding: 0 8px;
       cursor: pointer;
-      border-bottom: 1px solid transparent;
+      white-space: nowrap;
+      overflow: hidden;
     }
 
     .commit-row:hover {
@@ -381,9 +542,9 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       color: var(--fg-selected);
     }
 
-    .commit-row.selected .commit-author,
-    .commit-row.selected .commit-date,
-    .commit-row.selected .commit-hash {
+    .commit-row.selected .col-author,
+    .commit-row.selected .col-date,
+    .commit-row.selected .col-hash {
       color: var(--fg-selected);
       opacity: 0.9;
     }
@@ -391,14 +552,15 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     .col-graph {
       flex-shrink: 0;
       height: var(--row-height);
-      display: flex;
-      align-items: center;
+      display: block;
       overflow: hidden;
+      padding: 0;
+      margin: 0;
     }
 
     .col-subject {
       flex: 1 1 auto;
-      min-width: 120px;
+      min-width: 80px;
       display: flex;
       align-items: center;
       gap: 5px;
@@ -407,7 +569,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .col-author {
-      width: 130px;
+      width: 112px;
       flex-shrink: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -417,7 +579,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .col-date {
-      width: 84px;
+      width: 82px;
       flex-shrink: 0;
       white-space: nowrap;
       padding-right: 8px;
@@ -426,7 +588,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .col-hash {
-      width: 64px;
+      width: 60px;
       flex-shrink: 0;
       font-family: var(--vscode-editor-font-family, monospace);
       font-size: 11px;
@@ -626,11 +788,37 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     <header class="toolbar">
       <select id="repoSelect" class="toolbar-select" title="Repository" style="display: none;"></select>
       <input id="searchInput" class="toolbar-input search-input" type="search" placeholder="Search subject, hash, author, ref..." />
-      <div id="refFilterPill" class="ref-pill hidden" title="Active branch/ref filter">
-        <span id="refFilterLabel" class="ref-pill-label"></span>
-        <button id="clearRefFilterBtn" class="ref-pill-clear" type="button" title="Clear branch filter">&times;</button>
+
+      <div id="branchFilterWrap" class="filter-dropdown-wrap">
+        <button id="branchFilterBtn" class="filter-pill-btn" type="button" title="Filter by branch or tag">
+          <span class="filter-pill-prefix">Branch:</span>
+          <span id="branchFilterLabel" class="filter-pill-value">All</span>
+          <span id="branchFilterClear" class="filter-pill-clear" title="Clear branch filter">&times;</span>
+          <span class="filter-pill-caret">&#9662;</span>
+        </button>
+        <div id="branchDropdown" class="filter-dropdown" role="dialog" aria-label="Branch filter">
+          <div class="filter-dropdown-search-wrap">
+            <input id="branchDropdownSearch" class="filter-dropdown-search" type="search" placeholder="Filter branches & tags..." />
+          </div>
+          <div id="branchDropdownList" class="filter-dropdown-list"></div>
+        </div>
       </div>
-      <input id="authorInput" class="toolbar-input author-input" type="search" placeholder="Author..." />
+
+      <div id="authorFilterWrap" class="filter-dropdown-wrap">
+        <button id="authorFilterBtn" class="filter-pill-btn" type="button" title="Filter by author / user">
+          <span class="filter-pill-prefix">User:</span>
+          <span id="authorFilterLabel" class="filter-pill-value">All</span>
+          <span id="authorFilterClear" class="filter-pill-clear" title="Clear user filter">&times;</span>
+          <span class="filter-pill-caret">&#9662;</span>
+        </button>
+        <div id="authorDropdown" class="filter-dropdown" role="dialog" aria-label="User filter">
+          <div class="filter-dropdown-search-wrap">
+            <input id="authorDropdownInput" class="filter-dropdown-search" type="search" placeholder="Type author name or email..." />
+          </div>
+          <div id="authorDropdownList" class="filter-dropdown-list"></div>
+        </div>
+      </div>
+
       <button id="refreshBtn" class="btn" type="button" title="Refresh Git Log">Refresh</button>
     </header>
 
@@ -652,10 +840,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       <section id="centerPane" class="pane pane-center">
         <div class="log-header">
           <div id="graphHeaderCol" style="width: 48px; flex-shrink: 0;">Graph</div>
-          <div style="flex: 1;">Commit</div>
-          <div style="width: 130px; flex-shrink: 0;">Author</div>
-          <div style="width: 84px; flex-shrink: 0;">Date</div>
-          <div style="width: 64px; flex-shrink: 0; text-align: right;">Hash</div>
+          <div style="flex: 1; min-width: 80px;">Commit</div>
+          <div style="width: 112px; flex-shrink: 0; padding-right: 8px;">Author</div>
+          <div style="width: 82px; flex-shrink: 0; padding-right: 8px;">Date</div>
+          <div style="width: 60px; flex-shrink: 0; text-align: right;">Hash</div>
         </div>
         <div id="logList" class="log-list" tabindex="0" role="listbox" aria-label="Commit history"></div>
         <div id="logFooter" class="log-footer" style="display: none;"></div>
@@ -698,12 +886,16 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         refsSnapshot: null,
         refsSearch: '',
         collapsedGroups: { remote: false, tag: false, local: false, head: false },
+        authors: [],
+        currentUser: {},
+        branchDropdownSearch: '',
+        authorDropdownQuery: '',
         commits: [],
         layout: [],
         limited: false,
         selectedOid: null,
         selectedCommitIndex: -1,
-        filter: { search: '', ref: '', author: '' },
+        filter: { search: '', refs: [], author: '' },
         details: null,
         changes: [],
         activeParentOid: undefined,
@@ -714,10 +906,20 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       const el = {
         repoSelect: document.getElementById('repoSelect'),
         searchInput: document.getElementById('searchInput'),
-        authorInput: document.getElementById('authorInput'),
-        refFilterPill: document.getElementById('refFilterPill'),
-        refFilterLabel: document.getElementById('refFilterLabel'),
-        clearRefFilterBtn: document.getElementById('clearRefFilterBtn'),
+        branchFilterWrap: document.getElementById('branchFilterWrap'),
+        branchFilterBtn: document.getElementById('branchFilterBtn'),
+        branchFilterLabel: document.getElementById('branchFilterLabel'),
+        branchFilterClear: document.getElementById('branchFilterClear'),
+        branchDropdown: document.getElementById('branchDropdown'),
+        branchDropdownSearch: document.getElementById('branchDropdownSearch'),
+        branchDropdownList: document.getElementById('branchDropdownList'),
+        authorFilterWrap: document.getElementById('authorFilterWrap'),
+        authorFilterBtn: document.getElementById('authorFilterBtn'),
+        authorFilterLabel: document.getElementById('authorFilterLabel'),
+        authorFilterClear: document.getElementById('authorFilterClear'),
+        authorDropdown: document.getElementById('authorDropdown'),
+        authorDropdownInput: document.getElementById('authorDropdownInput'),
+        authorDropdownList: document.getElementById('authorDropdownList'),
         refreshBtn: document.getElementById('refreshBtn'),
         errorBanner: document.getElementById('errorBanner'),
         errorText: document.getElementById('errorText'),
@@ -765,17 +967,152 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         vscode.postMessage({
           type: 'loadLog',
           repoId: state.activeRepoId,
-          filter: { ...state.filter }
+          filter: {
+            search: state.filter.search,
+            refs: state.filter.refs.slice(),
+            author: state.filter.author
+          }
         });
       }
 
-      function updateRefPill() {
-        if (state.filter.ref) {
-          el.refFilterLabel.textContent = state.filter.ref.replace(/^refs\\/(heads|remotes|tags)\\//, '');
-          el.refFilterPill.classList.remove('hidden');
+      function shortRefName(fullRef) {
+        if (fullRef === 'HEAD') return 'HEAD';
+        return fullRef.replace(/^refs\\/(heads|remotes|tags)\\//, '');
+      }
+
+      function updateFilterPills() {
+        const refs = state.filter.refs || [];
+        if (refs.length === 0) {
+          el.branchFilterLabel.textContent = 'All';
+          el.branchFilterBtn.classList.remove('active');
+        } else if (refs.length === 1) {
+          el.branchFilterLabel.textContent = shortRefName(refs[0]);
+          el.branchFilterBtn.classList.add('active');
         } else {
-          el.refFilterPill.classList.add('hidden');
+          el.branchFilterLabel.textContent = refs.length + ' selected';
+          el.branchFilterBtn.classList.add('active');
         }
+
+        const author = (state.filter.author || '').trim();
+        if (!author) {
+          el.authorFilterLabel.textContent = 'All';
+          el.authorFilterBtn.classList.remove('active');
+        } else {
+          const matched = state.authors.find((a) => a.email === author || a.name === author);
+          el.authorFilterLabel.textContent = matched ? matched.name : author;
+          el.authorFilterBtn.classList.add('active');
+        }
+      }
+
+      function closeDropdowns() {
+        el.branchDropdown.classList.remove('open');
+        el.authorDropdown.classList.remove('open');
+      }
+
+      function toggleDropdown(which) {
+        const target = which === 'branch' ? el.branchDropdown : el.authorDropdown;
+        const isOpen = target.classList.contains('open');
+        closeDropdowns();
+        if (!isOpen) {
+          target.classList.add('open');
+          if (which === 'branch') {
+            renderBranchDropdown();
+            el.branchDropdownSearch.focus();
+          } else {
+            el.authorDropdownInput.value = state.authorDropdownQuery;
+            renderAuthorDropdown();
+            el.authorDropdownInput.focus();
+          }
+        }
+      }
+
+      function renderBranchDropdown() {
+        const snap = state.refsSnapshot;
+        const q = (state.branchDropdownSearch || '').trim().toLowerCase();
+        const selected = new Set(state.filter.refs || []);
+        let html = '';
+
+        html += '<div class="dropdown-item' + (selected.size === 0 ? ' selected' : '') + '" data-branch-action="all">' +
+          '<span class="dropdown-item-check">' + (selected.size === 0 ? '&#10003;' : '') + '</span>' +
+          '<span class="dropdown-item-main">All Branches</span></div>';
+
+        const headSelected = selected.has('HEAD');
+        const headLabel = snap && snap.headRef ? 'HEAD (' + shortRefName(snap.headRef) + ')' : 'HEAD (Current)';
+        html += '<div class="dropdown-item' + (headSelected ? ' selected' : '') + '" data-branch-ref="HEAD">' +
+          '<span class="dropdown-item-check">' + (headSelected ? '&#10003;' : '') + '</span>' +
+          '<span class="dropdown-item-main">' + escapeHtml(headLabel) + '</span></div>';
+
+        if (snap && Array.isArray(snap.refs)) {
+          const groups = [
+            { label: 'Local', items: snap.refs.filter((r) => r.kind === 'local') },
+            { label: 'Remote', items: snap.refs.filter((r) => r.kind === 'remote') },
+            { label: 'Tags', items: snap.refs.filter((r) => r.kind === 'tag') }
+          ];
+
+          for (const group of groups) {
+            const filtered = q
+              ? group.items.filter((r) => r.name.toLowerCase().includes(q))
+              : group.items;
+            if (!filtered.length) continue;
+            html += '<div class="dropdown-divider"></div>';
+            html += '<div class="dropdown-group-label">' + group.label + '</div>';
+            for (const item of filtered) {
+              const isSel = selected.has(item.fullName);
+              html += '<div class="dropdown-item' + (isSel ? ' selected' : '') + '" data-branch-ref="' + escapeHtml(item.fullName) + '" title="' + escapeHtml(item.name) + '">' +
+                '<span class="dropdown-item-check">' + (isSel ? '&#10003;' : '') + '</span>' +
+                '<span class="dropdown-item-main">' + escapeHtml(item.name) + '</span></div>';
+            }
+          }
+        }
+
+        el.branchDropdownList.innerHTML = html;
+      }
+
+      function renderAuthorDropdown() {
+        const q = (state.authorDropdownQuery || '').trim();
+        const qLower = q.toLowerCase();
+        const currentAuthor = (state.filter.author || '').trim();
+        let html = '';
+
+        html += '<div class="dropdown-item' + (!currentAuthor ? ' selected' : '') + '" data-author-action="all">' +
+          '<span class="dropdown-item-main">All Users</span></div>';
+
+        const meValue = state.currentUser && (state.currentUser.email || state.currentUser.name);
+        if (meValue) {
+          const meDisplay = state.currentUser.name
+            ? 'me (' + state.currentUser.name + (state.currentUser.email ? ' <' + state.currentUser.email + '>' : '') + ')'
+            : 'me (' + meValue + ')';
+          if (!qLower || meDisplay.toLowerCase().includes(qLower) || 'me'.includes(qLower)) {
+            const isMeSel = currentAuthor === meValue;
+            html += '<div class="dropdown-item' + (isMeSel ? ' selected' : '') + '" data-author-value="' + escapeHtml(meValue) + '">' +
+              '<span class="dropdown-item-main">' + escapeHtml(meDisplay) + '</span></div>';
+          }
+        }
+
+        if (q) {
+          html += '<div class="dropdown-item" data-author-value="' + escapeHtml(q) + '">' +
+            '<span class="dropdown-item-main">Filter by "' + escapeHtml(q) + '"</span></div>';
+        }
+
+        const filteredAuthors = qLower
+          ? state.authors.filter((a) => a.name.toLowerCase().includes(qLower) || a.email.toLowerCase().includes(qLower))
+          : state.authors;
+
+        if (filteredAuthors.length > 0) {
+          html += '<div class="dropdown-divider"></div>';
+          html += '<div class="dropdown-group-label">Authors</div>';
+          for (const author of filteredAuthors) {
+            const val = author.email || author.name;
+            const isSel = currentAuthor === val || currentAuthor === author.name;
+            html += '<div class="dropdown-item' + (isSel ? ' selected' : '') + '" data-author-value="' + escapeHtml(val) + '" title="' + escapeHtml(author.name + ' <' + author.email + '>') + '">' +
+              '<span class="dropdown-item-main">' + escapeHtml(author.name) +
+              (author.email ? '<span class="dropdown-item-sub">&lt;' + escapeHtml(author.email) + '&gt;</span>' : '') +
+              '</span>' +
+              '<span class="dropdown-item-count">' + author.commits + '</span></div>';
+          }
+        }
+
+        el.authorDropdownList.innerHTML = html;
       }
 
       function renderRepos() {
@@ -801,7 +1138,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
 
         const q = state.refsSearch.trim().toLowerCase();
-        const allSelected = !state.filter.ref;
+        const selectedRefs = new Set(state.filter.refs || []);
+        const allSelected = selectedRefs.size === 0;
         let html = '<div class="ref-all-item' + (allSelected ? ' selected' : '') + '" data-ref="">' +
           '<span>All Branches</span></div>';
 
@@ -815,7 +1153,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             '<span class="ref-group-title">' + (headCollapsed ? '&#9656;' : '&#9662;') + ' HEAD</span>' +
             '<span class="ref-count">1</span></div>';
           if (!headCollapsed) {
-            const isSel = state.filter.ref === 'HEAD';
+            const isSel = selectedRefs.has('HEAD');
             html += '<div class="ref-item' + (isSel ? ' selected' : '') + '" data-ref="HEAD" title="HEAD">' +
               '<span class="ref-head-dot"></span>' +
               '<span class="ref-item-name">' + escapeHtml(headText) + '</span></div>';
@@ -838,7 +1176,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             '<span class="ref-count">' + filtered.length + '</span></div>';
           if (!collapsed) {
             for (const item of filtered) {
-              const isSel = state.filter.ref === item.fullName;
+              const isSel = selectedRefs.has(item.fullName);
               html += '<div class="ref-item' + (isSel ? ' selected' : '') + '" data-ref="' + escapeHtml(item.fullName) + '" title="' + escapeHtml(item.name) + '">' +
                 (item.isCurrent ? '<span class="ref-head-dot"></span>' : '') +
                 '<span class="ref-item-name">' + escapeHtml(item.name) + '</span></div>';
@@ -850,35 +1188,39 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       }
 
       function renderRowSvg(node, maxLanes, isMerge, isSelected) {
-        const width = Math.max(maxLanes, 1) * LANE_WIDTH + 8;
+        const svgWidth = Math.max(maxLanes, 1) * LANE_WIDTH + 12;
         const midY = ROW_HEIGHT / 2;
-        const cx = (lane) => 8 + lane * LANE_WIDTH;
+        const cx = (lane) => 10 + lane * LANE_WIDTH;
 
-        let paths = '';
+        let straightPaths = '';
+        let curvePaths = '';
         for (const inc of node.incoming) {
           const x = cx(inc.lane);
-          paths += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + midY + '" stroke="' + laneColor(inc.color) + '" stroke-width="2" />';
+          straightPaths += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + midY + '" stroke="' + laneColor(inc.color) + '" stroke-width="2" stroke-linecap="round" />';
         }
         for (const out of node.outgoing) {
           const x1 = cx(out.fromLane);
           const x2 = cx(out.toLane);
           const color = laneColor(out.color);
           if (x1 === x2) {
-            paths += '<line x1="' + x1 + '" y1="' + midY + '" x2="' + x2 + '" y2="' + ROW_HEIGHT + '" stroke="' + color + '" stroke-width="2" />';
+            straightPaths += '<line x1="' + x1 + '" y1="' + midY + '" x2="' + x2 + '" y2="' + ROW_HEIGHT + '" stroke="' + color + '" stroke-width="2" stroke-linecap="round" />';
           } else {
-            paths += '<path d="M ' + x1 + ' ' + midY + ' C ' + x1 + ' ' + (ROW_HEIGHT - 2) + ', ' + x2 + ' ' + (midY + 2) + ', ' + x2 + ' ' + ROW_HEIGHT + '" fill="none" stroke="' + color + '" stroke-width="2" />';
+            const c1y = midY + 6;
+            const c2y = ROW_HEIGHT - 6;
+            curvePaths += '<path d="M ' + x1 + ' ' + midY + ' C ' + x1 + ' ' + c1y + ', ' + x2 + ' ' + c2y + ', ' + x2 + ' ' + ROW_HEIGHT + '" fill="none" stroke="' + color + '" stroke-width="2" />';
           }
         }
 
         const nodeX = cx(node.lane);
         const nodeColor = laneColor(node.color);
-        const radius = isMerge ? 4.5 : 3.8;
-        const ring = isSelected ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + (radius + 2.5) + '" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.85" />' : '';
+        const radius = isMerge ? 4.4 : 3.6;
+        const ring = isSelected ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + (radius + 2.4) + '" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.9" />' : '';
+        const mergeFill = isSelected ? 'var(--bg-selected)' : 'var(--bg)';
         const dot = isMerge
-          ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="var(--bg)" stroke="' + nodeColor + '" stroke-width="2" />'
+          ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="' + mergeFill + '" stroke="' + nodeColor + '" stroke-width="2" />'
           : '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="' + nodeColor + '" />';
 
-        return '<svg width="' + width + '" height="' + ROW_HEIGHT + '" viewBox="0 0 ' + width + ' ' + ROW_HEIGHT + '">' + paths + ring + dot + '</svg>';
+        return '<svg style="display:block;flex-shrink:0" width="' + svgWidth + '" height="' + ROW_HEIGHT + '" viewBox="0 0 ' + svgWidth + ' ' + ROW_HEIGHT + '" preserveAspectRatio="xMinYMid meet">' + straightPaths + curvePaths + ring + dot + '</svg>';
       }
 
       function renderCommits() {
@@ -892,7 +1234,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         for (const node of state.layout) {
           if (node.width > maxLanes) maxLanes = node.width;
         }
-        const graphWidth = Math.min(Math.max(maxLanes * LANE_WIDTH + 12, 40), 240);
+        const graphWidth = Math.min(Math.max(maxLanes * LANE_WIDTH + 16, 44), 260);
         el.graphHeaderCol.style.width = graphWidth + 'px';
 
         const rowsHtml = state.commits.map((commit, idx) => {
@@ -1104,23 +1446,120 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         scheduleFilterLoad();
       });
 
-      el.authorInput.addEventListener('input', () => {
-        state.filter.author = el.authorInput.value;
-        scheduleFilterLoad();
+      el.branchFilterBtn.addEventListener('click', (event) => {
+        if (event.target.closest('#branchFilterClear')) {
+          event.stopPropagation();
+          state.filter.refs = [];
+          updateFilterPills();
+          renderRefsTree();
+          renderBranchDropdown();
+          closeDropdowns();
+          postLoadLog();
+          return;
+        }
+        event.stopPropagation();
+        toggleDropdown('branch');
       });
 
-      el.clearRefFilterBtn.addEventListener('click', () => {
-        state.filter.ref = '';
-        updateRefPill();
+      el.authorFilterBtn.addEventListener('click', (event) => {
+        if (event.target.closest('#authorFilterClear')) {
+          event.stopPropagation();
+          state.filter.author = '';
+          state.authorDropdownQuery = '';
+          updateFilterPills();
+          renderAuthorDropdown();
+          closeDropdowns();
+          postLoadLog();
+          return;
+        }
+        event.stopPropagation();
+        toggleDropdown('author');
+      });
+
+      el.branchDropdownSearch.addEventListener('input', () => {
+        state.branchDropdownSearch = el.branchDropdownSearch.value;
+        renderBranchDropdown();
+      });
+
+      el.branchDropdownList.addEventListener('click', (event) => {
+        const item = event.target.closest('.dropdown-item');
+        if (!item) return;
+        const action = item.getAttribute('data-branch-action');
+        if (action === 'all') {
+          state.filter.refs = [];
+          closeDropdowns();
+        } else {
+          const ref = item.getAttribute('data-branch-ref');
+          if (ref) {
+            const idx = state.filter.refs.indexOf(ref);
+            if (idx >= 0) {
+              state.filter.refs.splice(idx, 1);
+            } else {
+              state.filter.refs.push(ref);
+            }
+          }
+        }
+        updateFilterPills();
         renderRefsTree();
+        renderBranchDropdown();
         postLoadLog();
+      });
+
+      el.authorDropdownInput.addEventListener('input', () => {
+        state.authorDropdownQuery = el.authorDropdownInput.value;
+        renderAuthorDropdown();
+      });
+
+      el.authorDropdownInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          state.filter.author = el.authorDropdownInput.value.trim();
+          updateFilterPills();
+          closeDropdowns();
+          postLoadLog();
+        } else if (event.key === 'Escape') {
+          closeDropdowns();
+        }
+      });
+
+      el.authorDropdownList.addEventListener('click', (event) => {
+        const item = event.target.closest('.dropdown-item');
+        if (!item) return;
+        const action = item.getAttribute('data-author-action');
+        if (action === 'all') {
+          state.filter.author = '';
+          state.authorDropdownQuery = '';
+        } else {
+          const val = item.getAttribute('data-author-value') || '';
+          state.filter.author = val;
+        }
+        updateFilterPills();
+        renderAuthorDropdown();
+        closeDropdowns();
+        postLoadLog();
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!event.target.closest('.filter-dropdown-wrap')) {
+          closeDropdowns();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeDropdowns();
+        }
       });
 
       el.refreshBtn.addEventListener('click', () => {
         vscode.postMessage({
           type: 'refresh',
           repoId: state.activeRepoId || undefined,
-          filter: { ...state.filter }
+          filter: {
+            search: state.filter.search,
+            refs: state.filter.refs.slice(),
+            author: state.filter.author
+          }
         });
       });
 
@@ -1143,9 +1582,11 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
         const refItem = event.target.closest('[data-ref]');
         if (refItem) {
-          state.filter.ref = refItem.getAttribute('data-ref') || '';
-          updateRefPill();
+          const ref = refItem.getAttribute('data-ref') || '';
+          state.filter.refs = ref ? [ref] : [];
+          updateFilterPills();
           renderRefsTree();
+          renderBranchDropdown();
           postLoadLog();
         }
       });
@@ -1264,6 +1705,15 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             if (msg.repoId === state.activeRepoId) {
               state.refsSnapshot = msg.snapshot;
               renderRefsTree();
+              renderBranchDropdown();
+            }
+            break;
+          case 'authorsLoaded':
+            if (msg.repoId === state.activeRepoId) {
+              state.authors = msg.authors || [];
+              state.currentUser = msg.currentUser || {};
+              updateFilterPills();
+              renderAuthorDropdown();
             }
             break;
           case 'logLoaded':

@@ -70,4 +70,33 @@ describe('computeGraphLayout', () => {
     assert.equal(layout[2].lane, 0);
     assert.equal(layout[3].lane, 0);
   });
+
+  it('maintains row-to-row continuity invariant and compacts filtered commits with missing parents', () => {
+    const full = [
+      { oid: 'm2', parents: ['c3', 'b2'] },
+      { oid: 'c3', parents: ['c2'] },
+      { oid: 'b2', parents: ['b1', 'c2'] },
+      { oid: 'b1', parents: ['c1'] },
+      { oid: 'c2', parents: ['c1'] },
+      { oid: 'c1', parents: [] },
+    ];
+    const fullLayout = computeGraphLayout(full);
+    for (let i = 0; i < fullLayout.length - 1; i += 1) {
+      const outTargets = new Set(fullLayout[i].outgoing.map((e) => `${e.toLane}:${e.color}`));
+      const nextIncoming = new Set(fullLayout[i + 1].incoming.map((l) => `${l.lane}:${l.color}`));
+      assert.deepEqual(outTargets, nextIncoming);
+    }
+
+    // Filtered list where parent commits are omitted must not leak ghost lanes
+    const filtered = [
+      { oid: 'm2', parents: ['c3', 'b2'] },
+      { oid: 'b1', parents: ['c1'] },
+      { oid: 'c2', parents: ['c1'] },
+    ];
+    const filteredLayout = computeGraphLayout(filtered);
+    assert.equal(Math.max(...filteredLayout.map((n) => n.width)), 1);
+    assert.deepEqual(filteredLayout[0].outgoing, []);
+    assert.deepEqual(filteredLayout[1].outgoing, []);
+    assert.deepEqual(filteredLayout[2].outgoing, []);
+  });
 });

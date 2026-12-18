@@ -10,6 +10,7 @@ interface ActiveLane {
  * Keeps pending parents in lanes and joins each row to the next by commit OID.
  */
 export function computeGraphLayout(commits: readonly Pick<Commit, 'oid' | 'parents'>[]): GraphNode[] {
+  const visibleOids = new Set(commits.map((commit) => commit.oid));
   let active: ActiveLane[] = [];
   const rows: GraphNode[] = [];
   let nextColor = 0;
@@ -37,9 +38,10 @@ export function computeGraphLayout(commits: readonly Pick<Commit, 'oid' | 'paren
       ...active.slice(lane + 1),
     ];
 
+    const visibleParents = commit.parents.filter((parent) => visibleOids.has(parent));
     let inserted = 0;
-    for (let i = 0; i < commit.parents.length; i += 1) {
-      const parent = commit.parents[i];
+    for (let i = 0; i < visibleParents.length; i += 1) {
+      const parent = visibleParents[i];
       if (laneMap.has(parent)) {
         continue;
       }
@@ -67,7 +69,7 @@ export function computeGraphLayout(commits: readonly Pick<Commit, 'oid' | 'paren
     const outgoing: GraphEdge[] = [];
     active.forEach((entry, index) => {
       if (entry.oid === commit.oid) {
-        for (const parent of commit.parents) {
+        for (const parent of visibleParents) {
           const target = positions.get(parent);
           if (target) {
             outgoing.push({

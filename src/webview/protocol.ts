@@ -1,5 +1,7 @@
 import {
+  AuthorInfo,
   CommitDetails,
+  CurrentUserInfo,
   FileChange,
   LogFilter,
   LogResult,
@@ -30,6 +32,7 @@ export type WebviewToHostMessage =
 export type HostToWebviewMessage =
   | { type: 'init'; repos: RepoInfo[]; activeRepoId: string | null }
   | { type: 'refsLoaded'; repoId: string; snapshot: RefsSnapshot }
+  | { type: 'authorsLoaded'; repoId: string; authors: AuthorInfo[]; currentUser: CurrentUserInfo }
   | { type: 'logLoaded'; repoId: string; result: LogResult; filter: LogFilter }
   | {
       type: 'commitDetailsLoaded';

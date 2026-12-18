@@ -17,6 +17,11 @@ describe('webviewHtml', () => {
     assert.ok(html.includes('id="filesList"'));
     assert.ok(html.includes('id="viewTreeBtn"'));
     assert.ok(html.includes('id="viewFlatBtn"'));
+    assert.ok(html.includes('id="branchFilterBtn"'));
+    assert.ok(html.includes('id="branchDropdown"'));
+    assert.ok(html.includes('id="authorFilterBtn"'));
+    assert.ok(html.includes('id="authorDropdown"'));
+    assert.ok(html.includes('display:block;flex-shrink:0'));
 
     const match = html.match(new RegExp(`<script nonce="${nonce}">([\\s\\S]*?)</script>`));
     assert.ok(match, 'Expected embedded script block with matching nonce');

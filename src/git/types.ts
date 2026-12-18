@@ -79,9 +79,21 @@ export interface CommitDetails {
   body: string;
 }
 
+export interface AuthorInfo {
+  name: string;
+  email: string;
+  commits: number;
+}
+
+export interface CurrentUserInfo {
+  name?: string;
+  email?: string;
+}
+
 export interface LogFilter {
   search?: string;
   ref?: string;
+  refs?: string[];
   author?: string;
   limit?: number;
 }

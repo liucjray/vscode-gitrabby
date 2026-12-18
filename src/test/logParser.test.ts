@@ -4,6 +4,7 @@ import {
   filterCommitsInMemory,
   parseDecorations,
   parseLogOutput,
+  parseShortlogAuthors,
   sanitizeControlChars,
 } from '../git/logParser';
 
@@ -62,5 +63,18 @@ describe('logParser', () => {
     assert.equal(filterCommitsInMemory(commits, 'bob').length, 1);
     assert.equal(filterCommitsInMemory(commits, 'v2.0').length, 1);
     assert.equal(filterCommitsInMemory(commits, 'nonexistent').length, 0);
+  });
+
+  it('parses git shortlog -sne output into structured AuthorInfo entries', () => {
+    const raw = [
+      '  1002\tAlice <alice@example.com>',
+      '   42\tBob Smith <bob+dev@example.com>',
+      '',
+    ].join('\n');
+    const authors = parseShortlogAuthors(raw);
+    assert.deepEqual(authors, [
+      { name: 'Alice', email: 'alice@example.com', commits: 1002 },
+      { name: 'Bob Smith', email: 'bob+dev@example.com', commits: 42 },
+    ]);
   });
 });

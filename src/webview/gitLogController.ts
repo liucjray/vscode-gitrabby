@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { loadChanges, loadCommitDetails } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
-import { DEFAULT_HISTORY_LIMIT, loadCommits, loadRefs } from '../git/logParser';
+import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 import { LogFilter, RepoInfo } from '../git/types';
 import { openCommitFileDiff } from '../providers/gitReadonlyProvider';
 import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
@@ -81,8 +81,9 @@ export class GitLogController implements vscode.Disposable {
       const effectiveFilter: LogFilter = { ...filter, limit };
       this.lastFilter = effectiveFilter;
 
-      const [snapshot, log] = await Promise.all([
+      const [snapshot, authorsData, log] = await Promise.all([
         loadRefs(repo.root),
+        loadAuthors(repo.root),
         loadCommits(repo.root, effectiveFilter),
       ]);
 
@@ -91,6 +92,12 @@ export class GitLogController implements vscode.Disposable {
         type: 'refsLoaded',
         repoId,
         snapshot,
+      });
+      this.post({
+        type: 'authorsLoaded',
+        repoId,
+        authors: authorsData.authors,
+        currentUser: authorsData.currentUser,
       });
       this.post({
         type: 'logLoaded',

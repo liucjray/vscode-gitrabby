@@ -12,7 +12,7 @@ import {
 } from '../git/diffService';
 import { discoverRepos, getRepoRoot } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
-import { loadCommits, loadRefs } from '../git/logParser';
+import { loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 
 function createFixtureRepo(): { dir: string; git: (...args: string[]) => Buffer } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-git-graph-test-'));
@@ -152,9 +152,26 @@ describe('Git read-only integration', () => {
       const hugeBlob = await loadBlob(root, huge.newOid, huge.newMode, 'huge.txt', updateCommit.oid);
       assert.equal(hugeBlob.isTooLarge, true);
 
-      // Ref filter
+      // Ref filter (single & multi-ref) + Author filter + loadAuthors
       const topicOnly = await loadCommits(root, { ref: 'refs/heads/topic' });
       assert.equal(topicOnly.commits.length, 2);
+
+      const multiRef = await loadCommits(root, { refs: ['refs/heads/topic', 'refs/heads/main'] });
+      assert.equal(multiRef.commits.length, 4);
+
+      const authorFiltered = await loadCommits(root, { author: 'graph@example.invalid' });
+      assert.equal(authorFiltered.commits.length, 4);
+
+      const authorNone = await loadCommits(root, { author: 'nobody@example.invalid' });
+      assert.equal(authorNone.commits.length, 0);
+
+      const authorsData = await loadAuthors(root);
+      assert.equal(authorsData.authors.length, 1);
+      assert.equal(authorsData.authors[0].name, 'Graph Test');
+      assert.equal(authorsData.authors[0].email, 'graph@example.invalid');
+      assert.equal(authorsData.authors[0].commits, 4);
+      assert.equal(authorsData.currentUser.name, 'Graph Test');
+      assert.equal(authorsData.currentUser.email, 'graph@example.invalid');
 
       // Verify repo untouched
       assert.deepEqual(git('status', '--porcelain=v1'), statusBefore);
