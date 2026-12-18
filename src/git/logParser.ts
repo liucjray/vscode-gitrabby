@@ -152,26 +152,50 @@ export function parseLogOutput(
   };
 }
 
-export function filterCommitsInMemory(commits: Commit[], search?: string): Commit[] {
-  const query = search?.trim().toLowerCase();
-  if (!query) {
+export function filterCommitsInMemory(
+  commits: Commit[],
+  search?: string,
+  options: { regex?: boolean; matchCase?: boolean } = {},
+): Commit[] {
+  const rawQuery = search?.trim();
+  if (!rawQuery) {
     return commits;
   }
 
+  if (options.regex) {
+    let re: RegExp;
+    try {
+      re = new RegExp(rawQuery, options.matchCase ? '' : 'i');
+    } catch {
+      return [];
+    }
+    return commits.filter(
+      (commit) =>
+        re.test(commit.oid) ||
+        re.test(commit.subject) ||
+        re.test(commit.author) ||
+        re.test(commit.authorEmail) ||
+        commit.refs.some((ref) => re.test(ref.name)),
+    );
+  }
+
+  const query = options.matchCase ? rawQuery : rawQuery.toLowerCase();
+  const norm = (val: string): string => (options.matchCase ? val : val.toLowerCase());
+
   return commits.filter((commit) => {
-    if (commit.oid.toLowerCase().startsWith(query)) {
+    if (norm(commit.oid).startsWith(query)) {
       return true;
     }
-    if (commit.subject.toLowerCase().includes(query)) {
+    if (norm(commit.subject).includes(query)) {
       return true;
     }
-    if (commit.author.toLowerCase().includes(query)) {
+    if (norm(commit.author).includes(query)) {
       return true;
     }
-    if (commit.authorEmail.toLowerCase().includes(query)) {
+    if (norm(commit.authorEmail).includes(query)) {
       return true;
     }
-    return commit.refs.some((ref) => ref.name.toLowerCase().includes(query));
+    return commit.refs.some((ref) => norm(ref.name).includes(query));
   });
 }
 
@@ -201,6 +225,10 @@ export async function loadCommits(
     args.push(`--author=${filter.author.trim()}`, '--regexp-ignore-case', '--fixed-strings');
   }
 
+  if (filter.since && filter.since.trim()) {
+    args.push(`--since=${filter.since.trim()}`);
+  }
+
   const selectedRefs = filter.refs?.map((r) => r.trim()).filter(Boolean) ?? [];
   if (selectedRefs.length > 0) {
     args.push(...selectedRefs, '--');
@@ -212,7 +240,10 @@ export async function loadCommits(
 
   const raw = await runGit(repoRoot, args);
   const { commits, limited } = parseLogOutput(raw, limit);
-  const filtered = filterCommitsInMemory(commits, filter.search);
+  const filtered = filterCommitsInMemory(commits, filter.search, {
+    regex: filter.regex,
+    matchCase: filter.matchCase,
+  });
   return { commits: filtered, limited };
 }
 

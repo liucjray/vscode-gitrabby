@@ -92,6 +92,9 @@ export interface CurrentUserInfo {
 
 export interface LogFilter {
   search?: string;
+  regex?: boolean;
+  matchCase?: boolean;
+  since?: string;
   ref?: string;
   refs?: string[];
   author?: string;

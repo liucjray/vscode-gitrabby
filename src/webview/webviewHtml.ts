@@ -63,36 +63,105 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       height: 100%;
     }
 
-    /* Top Filter Toolbar */
-    .toolbar {
+    /* Per-pane 32px Toolbars (PhpStorm Style) */
+    .pane-toolbar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 8px;
+      gap: 4px;
+      height: 32px;
+      padding: 0 6px;
       background: var(--bg-header);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
-      flex-wrap: wrap;
     }
 
-    .toolbar-input, .toolbar-select {
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
       height: 24px;
-      padding: 0 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 3px;
+      padding: 0 4px 0 6px;
+      gap: 4px;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--focus-border);
+    }
+
+    .search-box-left {
+      width: 100%;
+    }
+
+    .search-box-center {
+      flex: 0 1 240px;
+      min-width: 150px;
+    }
+
+    .search-icon {
+      color: var(--fg-muted);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--input-fg);
+      font-size: 12px;
+      outline: none;
+      padding: 0;
+    }
+
+    .search-inline-btn {
+      height: 18px;
+      min-width: 20px;
+      padding: 0 4px;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      background: transparent;
+      color: var(--fg-muted);
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .search-inline-btn:hover {
+      background: var(--bg-hover);
+      color: var(--fg);
+    }
+
+    .search-inline-btn.active {
+      background: var(--bg-selected);
+      color: var(--fg-selected);
+      border-color: var(--focus-border);
+    }
+
+    .toolbar-select {
+      height: 22px;
+      padding: 0 6px;
       background: var(--input-bg);
       color: var(--input-fg);
       border: 1px solid var(--input-border);
       border-radius: 3px;
-      font-size: 12px;
+      font-size: 11px;
       outline: none;
+      max-width: 130px;
     }
 
-    .toolbar-input:focus, .toolbar-select:focus {
+    .toolbar-select:focus {
       border-color: var(--focus-border);
-    }
-
-    .search-input {
-      flex: 1 1 200px;
-      min-width: 140px;
     }
 
     .filter-dropdown-wrap {
@@ -104,32 +173,32 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
     .filter-pill-btn {
       height: 24px;
-      padding: 0 8px;
-      background: var(--btn-bg);
-      color: var(--btn-fg);
-      border: 1px solid var(--input-border);
+      padding: 0 6px;
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid transparent;
       border-radius: 3px;
       font-size: 12px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      max-width: 210px;
+      gap: 4px;
+      max-width: 180px;
       white-space: nowrap;
     }
 
     .filter-pill-btn:hover {
-      background: var(--btn-hover);
+      background: var(--bg-hover);
     }
 
     .filter-pill-btn.active {
-      background: var(--bg-selected);
-      color: var(--fg-selected);
-      border-color: var(--focus-border);
+      background: rgba(53, 116, 240, 0.16);
+      color: var(--fg);
+      border-color: rgba(53, 116, 240, 0.35);
     }
 
     .filter-pill-prefix {
-      opacity: 0.78;
+      color: var(--fg-muted);
     }
 
     .filter-pill-value {
@@ -141,17 +210,17 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
     .filter-pill-caret {
       font-size: 10px;
-      opacity: 0.8;
+      color: var(--fg-muted);
     }
 
     .filter-pill-clear {
       display: none;
-      margin-left: 2px;
+      margin-left: 1px;
       padding: 0 3px;
       border-radius: 2px;
       font-size: 13px;
       line-height: 16px;
-      opacity: 0.85;
+      color: var(--fg-muted);
     }
 
     .filter-pill-btn.active .filter-pill-clear {
@@ -159,8 +228,43 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .filter-pill-clear:hover {
-      background: rgba(255, 255, 255, 0.18);
-      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--fg);
+    }
+
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--fg-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      color: var(--fg);
+    }
+
+    .icon-btn.active {
+      background: var(--bg-selected);
+      color: var(--fg-selected);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .toolbar-spacer {
+      flex: 1;
+      min-width: 4px;
     }
 
     .filter-dropdown {
@@ -354,15 +458,15 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .pane-left {
-      width: 220px;
-      min-width: 140px;
+      width: 235px;
+      min-width: 150px;
       background: var(--bg-sidebar);
       flex-shrink: 0;
     }
 
     .pane-center {
       flex: 1 1 auto;
-      min-width: 260px;
+      min-width: 300px;
       background: var(--bg);
     }
 
@@ -374,129 +478,90 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .splitter {
-      width: 4px;
+      width: 1px;
       background: var(--border);
       cursor: col-resize;
       flex-shrink: 0;
+      position: relative;
       transition: background 0.1s;
+    }
+
+    .splitter::after {
+      content: '';
+      position: absolute;
+      inset: 0 -2px;
     }
 
     .splitter:hover, .splitter.dragging {
       background: var(--focus-border);
+      width: 2px;
     }
 
     .splitter-horizontal {
-      height: 4px;
+      height: 1px;
       background: var(--border);
       cursor: row-resize;
       flex-shrink: 0;
+      position: relative;
       transition: background 0.1s;
+    }
+
+    .splitter-horizontal::after {
+      content: '';
+      position: absolute;
+      inset: -2px 0;
     }
 
     .splitter-horizontal:hover, .splitter-horizontal.dragging {
       background: var(--focus-border);
+      height: 2px;
     }
 
-    /* Left Pane: Branches & Refs Tree */
-    .refs-header {
-      padding: 5px 8px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .refs-search {
-      width: 100%;
-      height: 22px;
-      padding: 0 6px;
-      background: var(--input-bg);
-      color: var(--input-fg);
-      border: 1px solid var(--input-border);
-      border-radius: 3px;
-      font-size: 11px;
-      outline: none;
-    }
-
-    .refs-search:focus {
-      border-color: var(--focus-border);
-    }
-
+    /* Left Pane: Hierarchical Branches & Refs Tree */
     .refs-tree {
       flex: 1;
       overflow-y: auto;
       padding: 4px 0;
     }
 
-    .ref-all-item {
+    .ref-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 3px 10px;
+      gap: 5px;
+      height: 22px;
+      padding-right: 8px;
       cursor: pointer;
-      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      font-size: 12px;
     }
 
-    .ref-all-item:hover {
+    .ref-row:hover {
       background: var(--bg-hover);
     }
 
-    .ref-all-item.selected {
+    .ref-row.selected {
       background: var(--bg-selected);
       color: var(--fg-selected);
     }
 
-    .ref-group-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 8px;
-      cursor: pointer;
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--fg-muted);
-    }
-
-    .ref-group-header:hover {
-      background: var(--bg-hover);
-      color: var(--fg);
-    }
-
-    .ref-group-title {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .ref-count {
-      background: var(--badge-bg);
-      color: var(--badge-fg);
-      border-radius: 8px;
-      padding: 0 6px;
+    .ref-row-chevron {
+      width: 12px;
+      text-align: center;
       font-size: 10px;
-      line-height: 16px;
+      color: var(--fg-muted);
+      flex-shrink: 0;
     }
 
-    .ref-item {
-      display: flex;
+    .ref-row-icon {
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 2px 10px 2px 20px;
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      height: 22px;
+      color: var(--fg-muted);
+      flex-shrink: 0;
     }
 
-    .ref-item:hover {
-      background: var(--bg-hover);
-    }
-
-    .ref-item.selected {
-      background: var(--bg-selected);
+    .ref-row.selected .ref-row-chevron,
+    .ref-row.selected .ref-row-icon {
       color: var(--fg-selected);
     }
 
@@ -506,28 +571,13 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       flex: 1;
     }
 
-    .ref-head-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #4ec9b0;
+    .ref-head-star {
+      color: #e5c07b;
+      font-size: 11px;
       flex-shrink: 0;
     }
 
     /* Center Pane: Commit Graph & Table */
-    .log-header {
-      display: flex;
-      align-items: center;
-      height: 24px;
-      padding: 0 8px;
-      background: var(--bg-header);
-      border-bottom: 1px solid var(--border);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--fg-muted);
-      flex-shrink: 0;
-    }
-
     .log-list {
       flex: 1;
       overflow-y: auto;
@@ -539,10 +589,11 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       display: flex;
       align-items: center;
       height: var(--row-height);
-      padding: 0 8px;
+      padding: 0 8px 0 6px;
       cursor: pointer;
       white-space: nowrap;
       overflow: hidden;
+      gap: 6px;
     }
 
     .commit-row:hover {
@@ -554,11 +605,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       color: var(--fg-selected);
     }
 
+    .commit-row.is-merge .commit-subject-text {
+      color: var(--fg-muted);
+    }
+
+    .commit-row.selected .commit-subject-text,
     .commit-row.selected .col-author,
-    .commit-row.selected .col-date,
-    .commit-row.selected .col-hash {
+    .commit-row.selected .col-date {
       color: var(--fg-selected);
-      opacity: 0.9;
     }
 
     .col-graph {
@@ -575,37 +629,37 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       min-width: 80px;
       display: flex;
       align-items: center;
-      gap: 5px;
       overflow: hidden;
-      padding-right: 8px;
+    }
+
+    .col-refs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 1;
+      max-width: 240px;
+      overflow: hidden;
+      justify-content: flex-end;
     }
 
     .col-author {
-      width: 112px;
+      width: 92px;
       flex-shrink: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      padding-right: 8px;
       color: var(--fg-muted);
     }
 
     .col-date {
-      width: 82px;
+      width: 138px;
       flex-shrink: 0;
       white-space: nowrap;
-      padding-right: 8px;
+      text-align: right;
       color: var(--fg-muted);
       font-variant-numeric: tabular-nums;
-    }
-
-    .col-hash {
-      width: 60px;
-      flex-shrink: 0;
-      font-family: var(--vscode-editor-font-family, monospace);
-      font-size: 11px;
-      color: var(--fg-muted);
-      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .commit-subject-text {
@@ -617,39 +671,32 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     .badge {
       display: inline-flex;
       align-items: center;
-      height: 16px;
+      gap: 3px;
+      height: 17px;
       padding: 0 5px;
       border-radius: 3px;
-      font-size: 10px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 500;
       white-space: nowrap;
       flex-shrink: 0;
-      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      max-width: 155px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .badge-head {
-      background: rgba(78, 201, 176, 0.2);
-      color: #4ec9b0;
-      border-color: rgba(78, 201, 176, 0.45);
+    .badge-icon {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
     }
 
-    .badge-local {
-      background: rgba(53, 116, 240, 0.2);
-      color: #6ea8fe;
-      border-color: rgba(53, 116, 240, 0.45);
-    }
-
-    .badge-remote {
-      background: rgba(168, 130, 255, 0.18);
-      color: #c29ffa;
-      border-color: rgba(168, 130, 255, 0.4);
-    }
-
-    .badge-tag {
-      background: rgba(229, 192, 123, 0.18);
-      color: #e5c07b;
-      border-color: rgba(229, 192, 123, 0.4);
-    }
+    .badge-head .badge-icon { color: #e5c07b; }
+    .badge-local .badge-icon { color: #629755; }
+    .badge-remote .badge-icon { color: #9876aa; }
+    .badge-tag .badge-icon { color: #e5c07b; }
 
     .log-footer {
       padding: 4px 10px;
@@ -662,80 +709,73 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
     /* Right Pane: Changed Files (top) & Commit Details (bottom) */
     .details-header {
-      padding: 10px;
-      border-top: 1px solid var(--border);
+      padding: 10px 12px;
       user-select: text;
       flex-shrink: 0;
-      max-height: 44%;
-      min-height: 72px;
+      height: 152px;
+      min-height: 76px;
       overflow-y: auto;
+      background: var(--bg-sidebar);
     }
 
     .details-subject {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       margin-bottom: 6px;
       word-break: break-word;
+      color: var(--fg);
     }
 
     .details-body {
       font-family: var(--vscode-editor-font-family, monospace);
-      font-size: 11px;
+      font-size: 11.5px;
       white-space: pre-wrap;
       color: var(--fg-muted);
-      margin: 6px 0;
-      padding: 6px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 3px;
+      margin: 4px 0 8px;
+      line-height: 1.45;
     }
 
-    .details-meta {
-      display: grid;
-      grid-template-columns: 64px 1fr;
-      gap: 3px 8px;
-      font-size: 11px;
+    .details-oneline {
+      font-size: 11.5px;
       color: var(--fg-muted);
+      line-height: 1.5;
+      margin-bottom: 4px;
     }
 
-    .details-meta-value {
-      color: var(--fg);
-      word-break: break-all;
+    .details-hash-btn {
       font-family: var(--vscode-editor-font-family, monospace);
+      color: var(--fg);
+      background: transparent;
+      border: none;
+      padding: 0 2px;
+      cursor: pointer;
+      font-size: 11.5px;
+      border-radius: 2px;
+    }
+
+    .details-hash-btn:hover {
+      background: var(--bg-hover);
+      text-decoration: underline;
+    }
+
+    .details-email {
+      color: #589df6;
+    }
+
+    .details-refs-line {
+      font-size: 11.5px;
+      color: var(--fg-muted);
+      margin-top: 4px;
+      word-break: break-word;
     }
 
     .parent-compare {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-    }
-
-    .files-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 8px;
-      background: var(--bg-header);
-      border-bottom: 1px solid var(--border);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--fg-muted);
-      flex-shrink: 0;
-    }
-
-    .files-toggle {
       display: inline-flex;
-      gap: 2px;
-    }
-
-    .files-toggle .btn {
-      height: 20px;
-      padding: 0 6px;
+      align-items: center;
+      gap: 4px;
       font-size: 11px;
+      color: var(--fg-muted);
+      margin-left: 4px;
     }
 
     .files-list {
@@ -779,10 +819,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       flex-shrink: 0;
     }
 
-    .status-A { color: #73c991; }
-    .status-M { color: #6897bb; }
-    .status-D { color: #f14c4c; }
-    .status-R, .status-C { color: #cca700; }
+    .status-A { color: #629755; }
+    .status-M { color: #589df6; }
+    .status-D { color: #8c8c8c; }
+    .status-R, .status-C { color: #b388ff; }
     .status-T, .status-U { color: #c586c0; }
 
     .file-name {
@@ -1117,44 +1157,6 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 </head>
 <body>
   <div class="app">
-    <header class="toolbar">
-      <select id="repoSelect" class="toolbar-select" title="Repository" style="display: none;"></select>
-      <input id="searchInput" class="toolbar-input search-input" type="search" placeholder="Search subject, hash, author, ref..." />
-
-      <div id="branchFilterWrap" class="filter-dropdown-wrap">
-        <button id="branchFilterBtn" class="filter-pill-btn" type="button" title="Filter by branch or tag">
-          <span class="filter-pill-prefix">Branch:</span>
-          <span id="branchFilterLabel" class="filter-pill-value">All</span>
-          <span id="branchFilterClear" class="filter-pill-clear" title="Clear branch filter">&times;</span>
-          <span class="filter-pill-caret">&#9662;</span>
-        </button>
-        <div id="branchDropdown" class="filter-dropdown" role="dialog" aria-label="Branch filter">
-          <div class="filter-dropdown-search-wrap">
-            <input id="branchDropdownSearch" class="filter-dropdown-search" type="search" placeholder="Filter branches & tags..." />
-          </div>
-          <div id="branchDropdownList" class="filter-dropdown-list"></div>
-        </div>
-      </div>
-
-      <div id="authorFilterWrap" class="filter-dropdown-wrap">
-        <button id="authorFilterBtn" class="filter-pill-btn" type="button" title="Filter by author / user">
-          <span class="filter-pill-prefix">User:</span>
-          <span id="authorFilterLabel" class="filter-pill-value">All</span>
-          <span id="authorFilterClear" class="filter-pill-clear" title="Clear user filter">&times;</span>
-          <span class="filter-pill-caret">&#9662;</span>
-        </button>
-        <div id="authorDropdown" class="filter-dropdown" role="dialog" aria-label="User filter">
-          <div class="filter-dropdown-search-wrap">
-            <input id="authorDropdownInput" class="filter-dropdown-search" type="search" placeholder="Type author name or email..." />
-          </div>
-          <div id="authorDropdownList" class="filter-dropdown-list"></div>
-        </div>
-      </div>
-
-      <span id="selectionBadge" class="selection-badge" style="display: none;"></span>
-      <button id="refreshBtn" class="btn" type="button" title="Refresh GitRabby">Refresh</button>
-    </header>
-
     <div id="errorBanner" class="error-banner" role="alert">
       <span id="errorText"></span>
       <button id="dismissErrorBtn" class="btn" type="button">Dismiss</button>
@@ -1178,8 +1180,13 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
     <main class="workspace">
       <aside id="leftPane" class="pane pane-left">
-        <div class="refs-header">
-          <input id="refsSearchInput" class="refs-search" type="search" placeholder="Filter branches & tags..." />
+        <div class="pane-toolbar">
+          <div class="search-box search-box-left">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+            </span>
+            <input id="refsSearchInput" type="search" placeholder="Branch or tag" />
+          </div>
         </div>
         <div id="refsTree" class="refs-tree"></div>
       </aside>
@@ -1187,12 +1194,69 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       <div id="splitterLeft" class="splitter" data-splitter="left"></div>
 
       <section id="centerPane" class="pane pane-center">
-        <div class="log-header">
-          <div id="graphHeaderCol" style="width: 48px; flex-shrink: 0;">Graph</div>
-          <div style="flex: 1; min-width: 80px;">Commit</div>
-          <div style="width: 112px; flex-shrink: 0; padding-right: 8px;">Author</div>
-          <div style="width: 82px; flex-shrink: 0; padding-right: 8px;">Date</div>
-          <div style="width: 60px; flex-shrink: 0; text-align: right;">Hash</div>
+        <div class="pane-toolbar">
+          <div class="search-box search-box-center">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+            </span>
+            <input id="searchInput" type="search" placeholder="Text or hash" />
+            <button id="regexToggleBtn" class="search-inline-btn" type="button" title="Use Regular Expression">.*</button>
+            <button id="caseToggleBtn" class="search-inline-btn" type="button" title="Match Case">Cc</button>
+          </div>
+
+          <div id="branchFilterWrap" class="filter-dropdown-wrap">
+            <button id="branchFilterBtn" class="filter-pill-btn" type="button" title="Filter by branch or tag">
+              <span class="filter-pill-prefix">Branch:</span>
+              <span id="branchFilterLabel" class="filter-pill-value">All</span>
+              <span id="branchFilterClear" class="filter-pill-clear" title="Clear branch filter">&times;</span>
+              <span class="filter-pill-caret">&#9662;</span>
+            </button>
+            <div id="branchDropdown" class="filter-dropdown" role="dialog" aria-label="Branch filter">
+              <div class="filter-dropdown-search-wrap">
+                <input id="branchDropdownSearch" class="filter-dropdown-search" type="search" placeholder="Filter branches & tags..." />
+              </div>
+              <div id="branchDropdownList" class="filter-dropdown-list"></div>
+            </div>
+          </div>
+
+          <div id="authorFilterWrap" class="filter-dropdown-wrap">
+            <button id="authorFilterBtn" class="filter-pill-btn" type="button" title="Filter by author / user">
+              <span class="filter-pill-prefix">User:</span>
+              <span id="authorFilterLabel" class="filter-pill-value">All</span>
+              <span id="authorFilterClear" class="filter-pill-clear" title="Clear user filter">&times;</span>
+              <span class="filter-pill-caret">&#9662;</span>
+            </button>
+            <div id="authorDropdown" class="filter-dropdown" role="dialog" aria-label="User filter">
+              <div class="filter-dropdown-search-wrap">
+                <input id="authorDropdownInput" class="filter-dropdown-search" type="search" placeholder="Type author name or email..." />
+              </div>
+              <div id="authorDropdownList" class="filter-dropdown-list"></div>
+            </div>
+          </div>
+
+          <div id="dateFilterWrap" class="filter-dropdown-wrap">
+            <button id="dateFilterBtn" class="filter-pill-btn" type="button" title="Filter by commit date">
+              <span class="filter-pill-prefix">Date:</span>
+              <span id="dateFilterLabel" class="filter-pill-value">All</span>
+              <span id="dateFilterClear" class="filter-pill-clear" title="Clear date filter">&times;</span>
+              <span class="filter-pill-caret">&#9662;</span>
+            </button>
+            <div id="dateDropdown" class="filter-dropdown" role="dialog" aria-label="Date filter" style="width: 190px;">
+              <div id="dateDropdownList" class="filter-dropdown-list">
+                <div class="dropdown-item selected" data-date-value="" data-date-label="All"><span class="dropdown-item-main">All</span></div>
+                <div class="dropdown-item" data-date-value="24 hours ago" data-date-label="Last 24 hours"><span class="dropdown-item-main">Last 24 hours</span></div>
+                <div class="dropdown-item" data-date-value="7 days ago" data-date-label="Last 7 days"><span class="dropdown-item-main">Last 7 days</span></div>
+                <div class="dropdown-item" data-date-value="30 days ago" data-date-label="Last 30 days"><span class="dropdown-item-main">Last 30 days</span></div>
+              </div>
+            </div>
+          </div>
+
+          <span id="selectionBadge" class="selection-badge" style="display: none;"></span>
+          <div class="toolbar-spacer"></div>
+          <select id="repoSelect" class="toolbar-select" title="Repository" style="display: none;"></select>
+          <button id="refreshBtn" class="icon-btn" type="button" title="Refresh GitRabby">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M13.451 5.609l-.579-.939-1.068.812-.076.094c-.335.415-.927 1.341-1.124 2.876l-.021.165.033.163.071.345c0 1.654-1.346 3-3 3-.795 0-1.545-.311-2.107-.868l-.53.53c.704.702 1.644 1.088 2.637 1.088 2.068 0 3.75-1.682 3.75-3.75 0-.89-.313-1.708-.835-2.349l1.029-.782c.485.819.766 1.773.766 2.796 0 3.038-2.462 5.5-5.5 5.5S2 11.788 2 8.75c0-2.695 1.937-4.94 4.5-5.409V1.5l3 2.25-3 2.25V4.122C4.397 4.55 2.75 6.453 2.75 8.75c0 2.623 2.127 4.75 4.75 4.75s4.75-2.127 4.75-4.75c0-1.16-.416-2.223-1.106-3.048l.307-.093z"/></svg>
+          </button>
         </div>
         <div id="logList" class="log-list" tabindex="0" role="listbox" aria-label="Commit history"></div>
         <div id="logFooter" class="log-footer" style="display: none;"></div>
@@ -1201,12 +1265,24 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       <div id="splitterRight" class="splitter" data-splitter="right"></div>
 
       <aside id="rightPane" class="pane pane-right">
-        <div class="files-toolbar">
-          <span id="filesCountLabel">Changed Files</span>
-          <div class="files-toggle">
-            <button id="viewTreeBtn" class="btn active" type="button" title="Folder tree view">Tree</button>
-            <button id="viewFlatBtn" class="btn" type="button" title="Flat list view">Flat</button>
+        <div class="pane-toolbar">
+          <button id="rightDiffBtn" class="icon-btn" type="button" title="Show Diff" disabled>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-11zM3.5 2a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h4V2h-4zm5 0v12h4a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5h-4z"/></svg>
+          </button>
+          <button id="rightJumpBtn" class="icon-btn" type="button" title="Jump to Source (F4)" disabled>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5V8.5a.5.5 0 0 1 1 0v3A2.5 2.5 0 0 1 11.5 14h-7A2.5 2.5 0 0 1 2 11.5v-7A2.5 2.5 0 0 1 4.5 2h3a.5.5 0 0 1 0 1h-3z"/><path d="M9.5 2a.5.5 0 0 0 0 1h2.793L7.146 8.146a.5.5 0 1 0 .708.708L13 3.707V6.5a.5.5 0 0 0 1 0v-4a.5.5 0 0 0-.5-.5h-4z"/></svg>
+          </button>
+          <button id="viewTreeBtn" class="icon-btn active" type="button" title="Group by Directory (Tree)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v8.5C0 13.216.784 14 1.75 14h12.5A1.75 1.75 0 0 0 16 12.25v-6.5A1.75 1.75 0 0 0 14.25 4H7.5L6.293 2.793A1 1 0 0 0 5.586 2.5H1.75z"/></svg>
+          </button>
+          <button id="viewFlatBtn" class="icon-btn" type="button" title="Flat File List">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 4a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11A.5.5 0 0 1 2 4zm0 4a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11A.5.5 0 0 1 2 8zm0 4a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/></svg>
+          </button>
+          <div id="parentCompareWrap" class="parent-compare" style="display: none;">
+            <select id="parentSelect" class="toolbar-select" title="Compare with merge parent"></select>
           </div>
+          <div class="toolbar-spacer"></div>
+          <span id="filesCountLabel" style="font-size:11px;color:var(--fg-muted);padding-right:4px;">0 files</span>
         </div>
         <div id="filesList" class="files-list" tabindex="0" role="listbox" aria-label="Changed files"></div>
         <div id="splitterDetails" class="splitter-horizontal" data-splitter="details"></div>
@@ -1342,7 +1418,9 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         activeRepoId: null,
         refsSnapshot: null,
         refsSearch: '',
-        collapsedGroups: { remote: false, tag: false, local: false, head: false },
+        collapsedGroups: { remote: true, tag: true, local: false, head: false },
+        collapsedRefFolders: {},
+        autoExpandedHead: false,
         authors: [],
         currentUser: {},
         branchDropdownSearch: '',
@@ -1359,7 +1437,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         resetInspection: null,
         squashInspection: null,
         revertInspection: null,
-        filter: { search: '', refs: [], author: '' },
+        filter: { search: '', regex: false, matchCase: false, since: '', sinceLabel: 'All', refs: [], author: '' },
         details: null,
         changes: [],
         activeParentOid: undefined,
@@ -1371,6 +1449,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       const el = {
         repoSelect: document.getElementById('repoSelect'),
         searchInput: document.getElementById('searchInput'),
+        regexToggleBtn: document.getElementById('regexToggleBtn'),
+        caseToggleBtn: document.getElementById('caseToggleBtn'),
         branchFilterWrap: document.getElementById('branchFilterWrap'),
         branchFilterBtn: document.getElementById('branchFilterBtn'),
         branchFilterLabel: document.getElementById('branchFilterLabel'),
@@ -1385,6 +1465,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         authorDropdown: document.getElementById('authorDropdown'),
         authorDropdownInput: document.getElementById('authorDropdownInput'),
         authorDropdownList: document.getElementById('authorDropdownList'),
+        dateFilterWrap: document.getElementById('dateFilterWrap'),
+        dateFilterBtn: document.getElementById('dateFilterBtn'),
+        dateFilterLabel: document.getElementById('dateFilterLabel'),
+        dateFilterClear: document.getElementById('dateFilterClear'),
+        dateDropdown: document.getElementById('dateDropdown'),
+        dateDropdownList: document.getElementById('dateDropdownList'),
         refreshBtn: document.getElementById('refreshBtn'),
         selectionBadge: document.getElementById('selectionBadge'),
         errorBanner: document.getElementById('errorBanner'),
@@ -1428,11 +1514,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         revertConfirmBtn: document.getElementById('revertConfirmBtn'),
         refsSearchInput: document.getElementById('refsSearchInput'),
         refsTree: document.getElementById('refsTree'),
-        graphHeaderCol: document.getElementById('graphHeaderCol'),
         logList: document.getElementById('logList'),
         logFooter: document.getElementById('logFooter'),
         detailsHeader: document.getElementById('detailsHeader'),
         filesCountLabel: document.getElementById('filesCountLabel'),
+        rightDiffBtn: document.getElementById('rightDiffBtn'),
+        rightJumpBtn: document.getElementById('rightJumpBtn'),
+        parentCompareWrap: document.getElementById('parentCompareWrap'),
+        parentSelect: document.getElementById('parentSelect'),
         viewTreeBtn: document.getElementById('viewTreeBtn'),
         viewFlatBtn: document.getElementById('viewFlatBtn'),
         filesList: document.getElementById('filesList'),
@@ -1472,6 +1561,9 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           repoId: state.activeRepoId,
           filter: {
             search: state.filter.search,
+            regex: state.filter.regex,
+            matchCase: state.filter.matchCase,
+            since: state.filter.since,
             refs: state.filter.refs.slice(),
             author: state.filter.author
           }
@@ -1505,15 +1597,30 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           el.authorFilterLabel.textContent = matched ? matched.name : author;
           el.authorFilterBtn.classList.add('active');
         }
+
+        const since = (state.filter.since || '').trim();
+        if (!since) {
+          el.dateFilterLabel.textContent = 'All';
+          el.dateFilterBtn.classList.remove('active');
+        } else {
+          el.dateFilterLabel.textContent = state.filter.sinceLabel || since;
+          el.dateFilterBtn.classList.add('active');
+        }
       }
 
       function closeDropdowns() {
         el.branchDropdown.classList.remove('open');
         el.authorDropdown.classList.remove('open');
+        el.dateDropdown.classList.remove('open');
       }
 
       function toggleDropdown(which) {
-        const target = which === 'branch' ? el.branchDropdown : el.authorDropdown;
+        const target =
+          which === 'branch'
+            ? el.branchDropdown
+            : which === 'author'
+              ? el.authorDropdown
+              : el.dateDropdown;
         const isOpen = target.classList.contains('open');
         closeDropdowns();
         if (!isOpen) {
@@ -1521,7 +1628,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           if (which === 'branch') {
             renderBranchDropdown();
             el.branchDropdownSearch.focus();
-          } else {
+          } else if (which === 'author') {
             el.authorDropdownInput.value = state.authorDropdownQuery;
             renderAuthorDropdown();
             el.authorDropdownInput.focus();
@@ -1633,6 +1740,58 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           .join('');
       }
 
+      const SVG_BRANCH = '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0z"/></svg>';
+      const SVG_TAG = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2a1 1 0 0 1 1-1h4.586a1 1 0 0 1 .707.293l6.414 6.414a1 1 0 0 1 0 1.414l-4.586 4.586a1 1 0 0 1-1.414 0L2.293 8.293A1 1 0 0 1 2 7.586V2zm3.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
+      const SVG_FOLDER = '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 2.5A1.75 1.75 0 0 0 0 4.25v7.5C0 12.716.784 13.5 1.75 13.5h12.5A1.75 1.75 0 0 0 16 11.75v-6.5A1.75 1.75 0 0 0 14.25 3.5H7.5L6.293 2.293A1 1 0 0 0 5.586 2H1.75z"/></svg>';
+
+      function buildRefFolderTree(items, groupKey) {
+        const root = { dirs: new Map(), leaves: [] };
+        for (const item of items) {
+          const parts = item.name.split('/');
+          let cursor = root;
+          let acc = groupKey;
+          for (let i = 0; i < parts.length - 1; i += 1) {
+            const seg = parts[i];
+            acc = acc + '/' + seg;
+            if (!cursor.dirs.has(seg)) {
+              cursor.dirs.set(seg, { name: seg, key: acc, dirs: new Map(), leaves: [] });
+            }
+            cursor = cursor.dirs.get(seg);
+          }
+          cursor.leaves.push({ leafName: parts[parts.length - 1], item });
+        }
+        return root;
+      }
+
+      function renderRefFolderNodes(node, depth, selectedRefs, isSearching, iconSvg) {
+        let html = '';
+        const sortedDirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
+        for (const dir of sortedDirs) {
+          const collapsed = !isSearching && !!state.collapsedRefFolders[dir.key];
+          const padLeft = 6 + depth * 13;
+          html += '<div class="ref-row" data-ref-folder="' + escapeHtml(dir.key) + '" style="padding-left:' + padLeft + 'px">' +
+            '<span class="ref-row-chevron">' + (collapsed ? '&#9656;' : '&#9662;') + '</span>' +
+            '<span class="ref-row-icon">' + SVG_FOLDER + '</span>' +
+            '<span class="ref-item-name">' + escapeHtml(dir.name) + '</span></div>';
+          if (!collapsed) {
+            html += renderRefFolderNodes(dir, depth + 1, selectedRefs, isSearching, iconSvg);
+          }
+        }
+        const sortedLeaves = node.leaves.slice().sort((a, b) => {
+          if (a.item.isCurrent && !b.item.isCurrent) return -1;
+          if (!a.item.isCurrent && b.item.isCurrent) return 1;
+          return a.leafName.localeCompare(b.leafName);
+        });
+        for (const leaf of sortedLeaves) {
+          const isSel = selectedRefs.has(leaf.item.fullName);
+          const padLeft = 6 + depth * 13 + 12;
+          html += '<div class="ref-row' + (isSel ? ' selected' : '') + '" data-ref="' + escapeHtml(leaf.item.fullName) + '" title="' + escapeHtml(leaf.item.name) + '" style="padding-left:' + padLeft + 'px">' +
+            (leaf.item.isCurrent ? '<span class="ref-head-star" title="Current HEAD">&#9733;</span>' : '<span class="ref-row-icon">' + iconSvg + '</span>') +
+            '<span class="ref-item-name">' + escapeHtml(leaf.leafName) + '</span></div>';
+        }
+        return html;
+      }
+
       function renderRefsTree() {
         const snap = state.refsSnapshot;
         if (!snap) {
@@ -1640,90 +1799,131 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           return;
         }
 
-        const q = state.refsSearch.trim().toLowerCase();
-        const selectedRefs = new Set(state.filter.refs || []);
-        const allSelected = selectedRefs.size === 0;
-        let html = '<div class="ref-all-item' + (allSelected ? ' selected' : '') + '" data-ref="">' +
-          '<span>All Branches</span></div>';
-
-        // HEAD section
-        const headText = snap.detached
-          ? 'HEAD (detached ' + (snap.headOid ? snap.headOid.slice(0, 7) : '') + ')'
-          : (snap.headRef ? snap.headRef.replace(/^refs\\/heads\\//, '') : 'HEAD');
-        if (!q || headText.toLowerCase().includes(q) || 'head'.includes(q)) {
-          const headCollapsed = !!state.collapsedGroups.head;
-          html += '<div class="ref-group-header" data-group="head">' +
-            '<span class="ref-group-title">' + (headCollapsed ? '&#9656;' : '&#9662;') + ' HEAD</span>' +
-            '<span class="ref-count">1</span></div>';
-          if (!headCollapsed) {
-            const isSel = selectedRefs.has('HEAD');
-            html += '<div class="ref-item' + (isSel ? ' selected' : '') + '" data-ref="HEAD" title="HEAD">' +
-              '<span class="ref-head-dot"></span>' +
-              '<span class="ref-item-name">' + escapeHtml(headText) + '</span></div>';
+        if (!state.autoExpandedHead && snap.headRef) {
+          state.autoExpandedHead = true;
+          const shortHead = snap.headRef.replace(/^refs\\/heads\\//, '');
+          const segs = shortHead.split('/');
+          let acc = 'local';
+          for (let i = 0; i < segs.length - 1; i += 1) {
+            acc = acc + '/' + segs[i];
+            state.collapsedRefFolders[acc] = false;
           }
         }
 
+        const q = state.refsSearch.trim().toLowerCase();
+        const isSearching = q.length > 0;
+        const selectedRefs = new Set(state.filter.refs || []);
+        const allSelected = selectedRefs.size === 0;
+
+        let html = '<div class="ref-row' + (allSelected ? ' selected' : '') + '" data-ref="" style="padding-left:10px;font-weight:500;">' +
+          '<span class="ref-item-name">All Branches</span></div>';
+
+        const headText = snap.detached
+          ? 'HEAD (detached ' + (snap.headOid ? snap.headOid.slice(0, 7) : '') + ')'
+          : 'HEAD (Current Branch)';
+        if (!q || headText.toLowerCase().includes(q)) {
+          const isSel = selectedRefs.has('HEAD');
+          html += '<div class="ref-row' + (isSel ? ' selected' : '') + '" data-ref="HEAD" title="HEAD" style="padding-left:10px;">' +
+            '<span class="ref-row-icon">' + SVG_BRANCH + '</span>' +
+            '<span class="ref-item-name">' + escapeHtml(headText) + '</span></div>';
+        }
+
         const groups = [
-          { key: 'local', label: 'Local', items: snap.refs.filter((r) => r.kind === 'local') },
-          { key: 'remote', label: 'Remote', items: snap.refs.filter((r) => r.kind === 'remote') },
-          { key: 'tag', label: 'Tags', items: snap.refs.filter((r) => r.kind === 'tag') }
+          { key: 'local', label: 'Local', items: snap.refs.filter((r) => r.kind === 'local'), icon: SVG_BRANCH },
+          { key: 'remote', label: 'Remote', items: snap.refs.filter((r) => r.kind === 'remote'), icon: SVG_BRANCH },
+          { key: 'tag', label: 'Tags', items: snap.refs.filter((r) => r.kind === 'tag'), icon: SVG_TAG }
         ];
 
         for (const group of groups) {
           const filtered = q
             ? group.items.filter((r) => r.name.toLowerCase().includes(q))
             : group.items;
-          const collapsed = !!state.collapsedGroups[group.key];
-          html += '<div class="ref-group-header" data-group="' + group.key + '">' +
-            '<span class="ref-group-title">' + (collapsed ? '&#9656;' : '&#9662;') + ' ' + group.label + '</span>' +
-            '<span class="ref-count">' + filtered.length + '</span></div>';
+          if (!filtered.length && isSearching) continue;
+          const collapsed = !isSearching && !!state.collapsedGroups[group.key];
+          html += '<div class="ref-row" data-group="' + group.key + '" style="padding-left:6px;font-weight:600;color:var(--fg-muted);">' +
+            '<span class="ref-row-chevron">' + (collapsed ? '&#9656;' : '&#9662;') + '</span>' +
+            '<span class="ref-item-name">' + group.label + '</span></div>';
           if (!collapsed) {
-            for (const item of filtered) {
-              const isSel = selectedRefs.has(item.fullName);
-              html += '<div class="ref-item' + (isSel ? ' selected' : '') + '" data-ref="' + escapeHtml(item.fullName) + '" title="' + escapeHtml(item.name) + '">' +
-                (item.isCurrent ? '<span class="ref-head-dot"></span>' : '') +
-                '<span class="ref-item-name">' + escapeHtml(item.name) + '</span></div>';
-            }
+            const tree = buildRefFolderTree(filtered, group.key);
+            html += renderRefFolderNodes(tree, 1, selectedRefs, isSearching, group.icon);
           }
         }
 
         el.refsTree.innerHTML = html;
       }
 
-      function renderRowSvg(node, maxLanes, isMerge, isSelected) {
-        const svgWidth = Math.max(maxLanes, 1) * LANE_WIDTH + 12;
+      function renderRowSvg(node, maxLanes, isMerge, isSelected, isHead) {
+        const svgWidth = Math.max(maxLanes, 1) * LANE_WIDTH + 10;
         const midY = ROW_HEIGHT / 2;
-        const cx = (lane) => 10 + lane * LANE_WIDTH;
+        const cx = (lane) => 9 + lane * LANE_WIDTH;
 
         let straightPaths = '';
         let curvePaths = '';
         for (const inc of node.incoming) {
           const x = cx(inc.lane);
-          straightPaths += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + midY + '" stroke="' + laneColor(inc.color) + '" stroke-width="2" stroke-linecap="round" />';
+          straightPaths += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + midY + '" stroke="' + laneColor(inc.color) + '" stroke-width="1.6" stroke-linecap="round" />';
         }
         for (const out of node.outgoing) {
           const x1 = cx(out.fromLane);
           const x2 = cx(out.toLane);
           const color = laneColor(out.color);
           if (x1 === x2) {
-            straightPaths += '<line x1="' + x1 + '" y1="' + midY + '" x2="' + x2 + '" y2="' + ROW_HEIGHT + '" stroke="' + color + '" stroke-width="2" stroke-linecap="round" />';
+            straightPaths += '<line x1="' + x1 + '" y1="' + midY + '" x2="' + x2 + '" y2="' + ROW_HEIGHT + '" stroke="' + color + '" stroke-width="1.6" stroke-linecap="round" />';
           } else {
             const c1y = midY + 6;
             const c2y = ROW_HEIGHT - 6;
-            curvePaths += '<path d="M ' + x1 + ' ' + midY + ' C ' + x1 + ' ' + c1y + ', ' + x2 + ' ' + c2y + ', ' + x2 + ' ' + ROW_HEIGHT + '" fill="none" stroke="' + color + '" stroke-width="2" />';
+            curvePaths += '<path d="M ' + x1 + ' ' + midY + ' C ' + x1 + ' ' + c1y + ', ' + x2 + ' ' + c2y + ', ' + x2 + ' ' + ROW_HEIGHT + '" fill="none" stroke="' + color + '" stroke-width="1.6" />';
           }
         }
 
         const nodeX = cx(node.lane);
         const nodeColor = laneColor(node.color);
-        const radius = isMerge ? 4.4 : 3.6;
-        const ring = isSelected ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + (radius + 2.4) + '" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.9" />' : '';
-        const mergeFill = isSelected ? 'var(--bg-selected)' : 'var(--bg)';
-        const dot = isMerge
-          ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="' + mergeFill + '" stroke="' + nodeColor + '" stroke-width="2" />'
+        const radius = isHead ? 4.2 : 3.1;
+        const bgFill = isSelected ? 'var(--bg-selected)' : 'var(--bg)';
+        const dot = isHead
+          ? '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="' + bgFill + '" stroke="' + nodeColor + '" stroke-width="2" />'
           : '<circle cx="' + nodeX + '" cy="' + midY + '" r="' + radius + '" fill="' + nodeColor + '" />';
 
-        return '<svg style="display:block;flex-shrink:0" width="' + svgWidth + '" height="' + ROW_HEIGHT + '" viewBox="0 0 ' + svgWidth + ' ' + ROW_HEIGHT + '" preserveAspectRatio="xMinYMid meet">' + straightPaths + curvePaths + ring + dot + '</svg>';
+        return '<svg style="display:block;flex-shrink:0" width="' + svgWidth + '" height="' + ROW_HEIGHT + '" viewBox="0 0 ' + svgWidth + ' ' + ROW_HEIGHT + '" preserveAspectRatio="xMinYMid meet">' + straightPaths + curvePaths + dot + '</svg>';
+      }
+
+      function formatRelativeDate(timestamp, fallbackDate) {
+        if (!timestamp || timestamp <= 0) return fallbackDate || '';
+        const nowSec = Math.floor(Date.now() / 1000);
+        const diff = nowSec - timestamp;
+        if (diff >= 0 && diff < 60) return 'Just now';
+        if (diff >= 60 && diff < 3600) {
+          const m = Math.floor(diff / 60);
+          return m === 1 ? 'A minute ago' : m + ' minutes ago';
+        }
+        if (diff >= 3600 && diff < 21600) {
+          const h = Math.floor(diff / 3600);
+          return h === 1 ? '1 hour ago' : h + ' hours ago';
+        }
+        const d = new Date(timestamp * 1000);
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const yesterdayStart = todayStart - 86400 * 1000;
+        const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (d.getTime() >= yesterdayStart && d.getTime() < todayStart) {
+          return 'Yesterday ' + timeStr;
+        }
+        if (d.getTime() >= todayStart) {
+          return 'Today ' + timeStr;
+        }
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '/' + m + '/' + day + ' ' + timeStr;
+      }
+
+      function shortenRefLabel(name) {
+        if (!name || name.length <= 22) return name;
+        const parts = name.split('/');
+        if (parts.length >= 3) {
+          return '../' + parts.slice(-2).join('/');
+        }
+        return name;
       }
 
       function renderCommits() {
@@ -1737,25 +1937,31 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         for (const node of state.layout) {
           if (node.width > maxLanes) maxLanes = node.width;
         }
-        const graphWidth = Math.min(Math.max(maxLanes * LANE_WIDTH + 16, 44), 260);
-        el.graphHeaderCol.style.width = graphWidth + 'px';
+        const graphWidth = Math.min(Math.max(maxLanes * LANE_WIDTH + 10, 34), 260);
 
         const rowsHtml = state.commits.map((commit, idx) => {
           const node = state.layout[idx] || { lane: 0, color: 0, incoming: [], outgoing: [], width: 1 };
           const isSelected = state.selectedOids.includes(commit.oid);
           const isMerge = commit.parents.length > 1;
-          const badgesHtml = commit.refs.map((ref) => {
+          const isHead = commit.refs.some((ref) => ref.isHead);
+
+          const badgesHtml = commit.refs.slice(0, 3).map((ref) => {
             const cls = ref.isHead ? 'badge-head' : 'badge-' + ref.kind;
-            const label = ref.isHead && ref.kind === 'local' ? 'HEAD → ' + ref.name : ref.name;
-            return '<span class="badge ' + cls + '">' + escapeHtml(label) + '</span>';
+            const icon = ref.kind === 'tag' ? SVG_TAG : SVG_BRANCH;
+            const label = shortenRefLabel(ref.name);
+            return '<span class="badge ' + cls + '" title="' + escapeHtml(ref.name) + '">' +
+              '<span class="badge-icon">' + icon + '</span>' +
+              '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(label) + '</span></span>';
           }).join('');
 
-          return '<div class="commit-row' + (isSelected ? ' selected' : '') + '" data-index="' + idx + '" data-oid="' + escapeHtml(commit.oid) + '" role="option" aria-selected="' + isSelected + '">' +
-            '<div class="col-graph" style="width:' + graphWidth + 'px">' + renderRowSvg(node, maxLanes, isMerge, isSelected) + '</div>' +
-            '<div class="col-subject">' + badgesHtml + '<span class="commit-subject-text" title="' + escapeHtml(commit.subject) + '">' + escapeHtml(commit.subject) + '</span></div>' +
+          const relDate = formatRelativeDate(commit.timestamp, commit.date);
+
+          return '<div class="commit-row' + (isSelected ? ' selected' : '') + (isMerge ? ' is-merge' : '') + '" data-index="' + idx + '" data-oid="' + escapeHtml(commit.oid) + '" role="option" aria-selected="' + isSelected + '">' +
+            '<div class="col-graph" style="width:' + graphWidth + 'px">' + renderRowSvg(node, maxLanes, isMerge, isSelected, isHead) + '</div>' +
+            '<div class="col-subject"><span class="commit-subject-text" title="' + escapeHtml(commit.subject) + '">' + escapeHtml(commit.subject) + '</span></div>' +
+            (badgesHtml ? '<div class="col-refs">' + badgesHtml + '</div>' : '') +
             '<div class="col-author" title="' + escapeHtml(commit.author) + '">' + escapeHtml(commit.author) + '</div>' +
-            '<div class="col-date">' + escapeHtml(commit.date) + '</div>' +
-            '<div class="col-hash">' + escapeHtml(commit.shortOid) + '</div>' +
+            '<div class="col-date" title="' + escapeHtml(commit.date) + '">' + escapeHtml(relDate) + '</div>' +
             '</div>';
         }).join('');
 
@@ -1763,7 +1969,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
         if (state.limited) {
           el.logFooter.style.display = 'block';
-          el.logFooter.textContent = 'Showing first ' + state.commits.length.toLocaleString() + ' commits. Use branch or author filters to narrow history.';
+          el.logFooter.textContent = 'Showing first ' + state.commits.length.toLocaleString() + ' commits. Use branch, user, or date filters to narrow history.';
         } else {
           el.logFooter.style.display = 'block';
           el.logFooter.textContent = state.commits.length.toLocaleString() + ' commit' + (state.commits.length === 1 ? '' : 's');
@@ -1858,50 +2064,50 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         const d = state.details;
         if (!d) {
           el.detailsHeader.innerHTML = '<div class="empty-state">Select a commit to inspect details and changed files.</div>';
-          el.filesCountLabel.textContent = 'Changed Files';
+          el.filesCountLabel.textContent = '0 files';
           el.filesList.innerHTML = '';
+          el.parentCompareWrap.style.display = 'none';
+          el.rightDiffBtn.disabled = true;
+          el.rightJumpBtn.disabled = true;
           return;
         }
 
-        const parentsText = d.parents.length
-          ? d.parents.map((p) => p.slice(0, 7)).join(', ')
-          : '(root commit)';
-
-        let parentCompareHtml = '';
         if (d.parents.length > 1) {
           const options = d.parents.map((p, i) => {
             const sel = (state.activeParentOid ? state.activeParentOid === p : i === 0) ? ' selected' : '';
             return '<option value="' + escapeHtml(p) + '"' + sel + '>Parent ' + (i + 1) + ' (' + escapeHtml(p.slice(0, 7)) + ')</option>';
           }).join('');
-          parentCompareHtml = '<div class="parent-compare">' +
-            '<span>Compare with:</span>' +
-            '<select id="parentSelect" class="toolbar-select" style="flex:1;">' + options + '</select>' +
-            '</div>';
+          el.parentSelect.innerHTML = options;
+          el.parentCompareWrap.style.display = 'inline-flex';
+        } else {
+          el.parentCompareWrap.style.display = 'none';
         }
+
+        const commitObj = state.commits.find((c) => c.oid === d.oid);
+        const relDate = commitObj ? formatRelativeDate(commitObj.timestamp, d.date) : d.date;
+        const emailHtml = d.authorEmail
+          ? ' <span class="details-email">&lt;' + escapeHtml(d.authorEmail) + '&gt;</span>'
+          : '';
+        const refsList = commitObj && commitObj.refs && commitObj.refs.length
+          ? commitObj.refs.map((r) => (r.isHead && r.kind === 'local' ? 'HEAD (' + r.name + ')' : r.name))
+          : [];
+        const refsLineHtml = refsList.length
+          ? '<div class="details-refs-line">In ' + refsList.length + ' branch' + (refsList.length === 1 ? '' : 'es') + ': ' + escapeHtml(refsList.join(', ')) + '</div>'
+          : '';
 
         el.detailsHeader.innerHTML =
           '<div class="details-subject">' + escapeHtml(d.subject) + '</div>' +
           (d.body ? '<div class="details-body">' + escapeHtml(d.body) + '</div>' : '') +
-          '<div class="details-meta">' +
-            '<span>Commit</span><span class="details-meta-value">' + escapeHtml(d.oid) + '</span>' +
-            '<span>Author</span><span class="details-meta-value">' + escapeHtml(d.author) + (d.authorEmail ? ' &lt;' + escapeHtml(d.authorEmail) + '&gt;' : '') + '</span>' +
-            '<span>Date</span><span class="details-meta-value">' + escapeHtml(d.date) + '</span>' +
-            '<span>Parents</span><span class="details-meta-value">' + escapeHtml(parentsText) + '</span>' +
+          '<div class="details-oneline">' +
+            '<button id="copyDetailsHashBtn" class="details-hash-btn" type="button" title="Click to copy full hash: ' + escapeHtml(d.oid) + '">' + escapeHtml(d.shortOid) + '</button> ' +
+            escapeHtml(d.author) + emailHtml + ' on ' + escapeHtml(relDate || d.date) +
           '</div>' +
-          parentCompareHtml;
+          refsLineHtml;
 
-        const parentSelect = document.getElementById('parentSelect');
-        if (parentSelect) {
-          parentSelect.addEventListener('change', () => {
-            if (!state.activeRepoId || !state.details) return;
-            state.activeParentOid = parentSelect.value;
-            vscode.postMessage({
-              type: 'selectCommit',
-              repoId: state.activeRepoId,
-              oid: state.details.oid,
-              parents: state.details.parents,
-              parentOid: parentSelect.value
-            });
+        const copyDetailsHashBtn = document.getElementById('copyDetailsHashBtn');
+        if (copyDetailsHashBtn) {
+          copyDetailsHashBtn.addEventListener('click', () => {
+            vscode.postMessage({ type: 'copyToClipboard', text: d.oid });
           });
         }
 
@@ -1957,7 +2163,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
       function renderChangedFiles() {
         const count = state.changes.length;
-        el.filesCountLabel.textContent = count + ' Changed File' + (count === 1 ? '' : 's');
+        const countLabel = count + ' file' + (count === 1 ? '' : 's');
+        el.filesCountLabel.textContent = countLabel;
+        el.rightDiffBtn.disabled = state.selectedFileIndex < 0 || !count;
+        el.rightJumpBtn.disabled = state.selectedFileIndex < 0 || !count;
         if (!count) {
           el.filesList.innerHTML = '<div class="empty-state">No file changes in this comparison.</div>';
           return;
@@ -1978,7 +2187,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           }).join('');
         } else {
           const tree = buildFileTree(state.changes);
-          el.filesList.innerHTML = renderTreeNodes(tree, 0);
+          const rootCollapsed = !!state.collapsedDirs['__root__'];
+          const rootHeader = '<div class="folder-row" data-dir="__root__" style="padding-left:8px;font-weight:500;">' +
+            '<span class="folder-caret">' + (rootCollapsed ? '&#9656;' : '&#9662;') + '</span>' +
+            '<span style="display:inline-flex;align-items:center;color:var(--fg-muted);">' + SVG_FOLDER + '</span>' +
+            '<span>' + escapeHtml(countLabel) + '</span></div>';
+          el.filesList.innerHTML = rootHeader + (rootCollapsed ? '' : renderTreeNodes(tree, 1));
         }
       }
 
@@ -2003,6 +2217,74 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       el.searchInput.addEventListener('input', () => {
         state.filter.search = el.searchInput.value;
         scheduleFilterLoad();
+      });
+
+      el.regexToggleBtn.addEventListener('click', () => {
+        state.filter.regex = !state.filter.regex;
+        el.regexToggleBtn.classList.toggle('active', state.filter.regex);
+        postLoadLog();
+      });
+
+      el.caseToggleBtn.addEventListener('click', () => {
+        state.filter.matchCase = !state.filter.matchCase;
+        el.caseToggleBtn.classList.toggle('active', state.filter.matchCase);
+        postLoadLog();
+      });
+
+      el.dateFilterBtn.addEventListener('click', (event) => {
+        if (event.target.closest('#dateFilterClear')) {
+          event.stopPropagation();
+          state.filter.since = '';
+          state.filter.sinceLabel = 'All';
+          el.dateDropdownList.querySelectorAll('.dropdown-item').forEach((it) => {
+            it.classList.toggle('selected', it.getAttribute('data-date-value') === '');
+          });
+          updateFilterPills();
+          closeDropdowns();
+          postLoadLog();
+          return;
+        }
+        event.stopPropagation();
+        toggleDropdown('date');
+      });
+
+      el.dateDropdownList.addEventListener('click', (event) => {
+        const item = event.target.closest('.dropdown-item');
+        if (!item) return;
+        const val = item.getAttribute('data-date-value') || '';
+        const lbl = item.getAttribute('data-date-label') || 'All';
+        state.filter.since = val;
+        state.filter.sinceLabel = lbl;
+        el.dateDropdownList.querySelectorAll('.dropdown-item').forEach((it) => {
+          it.classList.toggle('selected', it === item);
+        });
+        updateFilterPills();
+        closeDropdowns();
+        postLoadLog();
+      });
+
+      el.parentSelect.addEventListener('change', () => {
+        if (!state.activeRepoId || !state.details) return;
+        state.activeParentOid = el.parentSelect.value;
+        vscode.postMessage({
+          type: 'selectCommit',
+          repoId: state.activeRepoId,
+          oid: state.details.oid,
+          parents: state.details.parents,
+          parentOid: el.parentSelect.value
+        });
+      });
+
+      el.rightDiffBtn.addEventListener('click', () => {
+        if (state.selectedFileIndex >= 0) {
+          openFileDiffByIndex(state.selectedFileIndex);
+        }
+      });
+
+      el.rightJumpBtn.addEventListener('click', () => {
+        if (state.selectedFileIndex >= 0) {
+          openSourceFileByIndex(state.selectedFileIndex);
+        }
       });
 
       el.branchFilterBtn.addEventListener('click', (event) => {
@@ -2130,11 +2412,20 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       });
 
       el.refsTree.addEventListener('click', (event) => {
-        const groupHeader = event.target.closest('.ref-group-header');
+        const groupHeader = event.target.closest('[data-group]');
         if (groupHeader) {
           const group = groupHeader.getAttribute('data-group');
           if (group) {
             state.collapsedGroups[group] = !state.collapsedGroups[group];
+            renderRefsTree();
+          }
+          return;
+        }
+        const folderRow = event.target.closest('[data-ref-folder]');
+        if (folderRow) {
+          const folderKey = folderRow.getAttribute('data-ref-folder');
+          if (folderKey) {
+            state.collapsedRefFolders[folderKey] = !state.collapsedRefFolders[folderKey];
             renderRefsTree();
           }
           return;
@@ -2490,6 +2781,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         } else {
           state.selectedFileIndex = index;
         }
+        el.rightDiffBtn.disabled = state.selectedFileIndex < 0;
+        el.rightJumpBtn.disabled = state.selectedFileIndex < 0;
         const rows = el.filesList.querySelectorAll('.file-row');
         rows.forEach((row) => {
           const idx = Number.parseInt(row.getAttribute('data-file-index') || '-1', 10);

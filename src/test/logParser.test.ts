@@ -63,6 +63,10 @@ describe('logParser', () => {
     assert.equal(filterCommitsInMemory(commits, 'bob').length, 1);
     assert.equal(filterCommitsInMemory(commits, 'v2.0').length, 1);
     assert.equal(filterCommitsInMemory(commits, 'nonexistent').length, 0);
+    assert.equal(filterCommitsInMemory(commits, 'Login', { matchCase: true }).length, 0);
+    assert.equal(filterCommitsInMemory(commits, 'login', { matchCase: true }).length, 1);
+    assert.equal(filterCommitsInMemory(commits, '^Fix.*bug$', { regex: true }).length, 1);
+    assert.equal(filterCommitsInMemory(commits, '[invalid', { regex: true }).length, 0);
   });
 
   it('parses git shortlog -sne output into structured AuthorInfo entries', () => {
