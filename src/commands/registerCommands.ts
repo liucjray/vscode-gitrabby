@@ -26,6 +26,11 @@ export class GitLogPanelManager implements vscode.Disposable {
 
     const controller = new GitLogController();
     controller.attachWebview(panel.webview);
+    controller.setVisible(panel.visible);
+
+    panel.onDidChangeViewState((e) => {
+      controller.setVisible(e.webviewPanel.visible);
+    });
 
     panel.onDidDispose(() => {
       controller.dispose();

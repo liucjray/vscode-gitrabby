@@ -3,6 +3,7 @@ import { loadChanges, loadCommitDetails } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
 import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
+import { RepoWatcher } from '../git/repoWatcher';
 import { LogFilter, RepoInfo } from '../git/types';
 import { openCommitFileDiff, openWorkingTreeFile } from '../providers/gitReadonlyProvider';
 import {
@@ -27,6 +28,11 @@ export class GitLogController implements vscode.Disposable {
   private activeRepoId: string | null = null;
   private lastFilter: LogFilter = {};
   private webview: vscode.Webview | null = null;
+  private watcher: RepoWatcher | null = null;
+  private isVisible = true;
+  private pendingRefresh = false;
+  private refreshInFlight = false;
+  private refreshQueued = false;
 
   public attachWebview(webview: vscode.Webview): void {
     this.webview = webview;
@@ -40,7 +46,83 @@ export class GitLogController implements vscode.Disposable {
     const sub = webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
       void this.handleMessage(msg);
     });
-    this.disposables.push(sub);
+    const cfgSub = vscode.workspace.onDidChangeConfiguration((e) => {
+      if (
+        e.affectsConfiguration('gitrabby.autoRefresh') ||
+        e.affectsConfiguration('gitrabby.autoRefreshIntervalSeconds')
+      ) {
+        void this.setupWatcher();
+      }
+    });
+    this.disposables.push(sub, cfgSub);
+  }
+
+  public setVisible(visible: boolean): void {
+    this.isVisible = visible;
+    if (visible && this.pendingRefresh) {
+      this.pendingRefresh = false;
+      void this.refreshFromWatcher();
+    }
+  }
+
+  private async setupWatcher(): Promise<void> {
+    this.watcher?.dispose();
+    this.watcher = null;
+
+    if (!this.activeRepoId) {
+      return;
+    }
+    const repo = this.repos.find((r) => r.id === this.activeRepoId);
+    if (!repo) {
+      return;
+    }
+
+    const cfg = vscode.workspace.getConfiguration('gitrabby');
+    const autoRefresh = cfg.get<boolean>('autoRefresh') ?? true;
+    const intervalSeconds = cfg.get<number>('autoRefreshIntervalSeconds') ?? 0;
+
+    if (!autoRefresh && intervalSeconds <= 0) {
+      return;
+    }
+
+    const watcher = new RepoWatcher({
+      repoRoot: repo.root,
+      enabled: autoRefresh,
+      intervalSeconds,
+      onChange: () => {
+        if (!this.isVisible) {
+          this.pendingRefresh = true;
+          return;
+        }
+        void this.refreshFromWatcher();
+      },
+    });
+    this.watcher = watcher;
+    await watcher.start();
+  }
+
+  private async refreshFromWatcher(): Promise<void> {
+    if (!this.activeRepoId) {
+      return;
+    }
+    if (this.refreshInFlight) {
+      this.refreshQueued = true;
+      return;
+    }
+    this.refreshInFlight = true;
+    try {
+      await this.loadRepoData(this.activeRepoId, this.lastFilter);
+    } finally {
+      this.refreshInFlight = false;
+      if (this.refreshQueued) {
+        this.refreshQueued = false;
+        if (this.isVisible) {
+          void this.refreshFromWatcher();
+        } else {
+          this.pendingRefresh = true;
+        }
+      }
+    }
   }
 
   public async refresh(): Promise<void> {
@@ -74,8 +156,12 @@ export class GitLogController implements vscode.Disposable {
     });
 
     if (this.activeRepoId) {
-      await this.loadRepoData(this.activeRepoId, this.lastFilter);
+      await Promise.all([
+        this.loadRepoData(this.activeRepoId, this.lastFilter),
+        this.setupWatcher(),
+      ]);
     } else {
+      await this.setupWatcher();
       this.post({
         type: 'error',
         message: 'No Git repository found in the current workspace.',
@@ -143,7 +229,7 @@ export class GitLogController implements vscode.Disposable {
       case 'selectRepo':
         this.activeRepoId = msg.repoId;
         this.lastFilter = {};
-        await this.loadRepoData(msg.repoId, {});
+        await Promise.all([this.loadRepoData(msg.repoId, {}), this.setupWatcher()]);
         break;
 
       case 'loadLog':
@@ -410,6 +496,8 @@ export class GitLogController implements vscode.Disposable {
   }
 
   public dispose(): void {
+    this.watcher?.dispose();
+    this.watcher = null;
     while (this.disposables.length > 0) {
       this.disposables.pop()?.dispose();
     }
@@ -424,6 +512,11 @@ export class GitLogViewProvider implements vscode.WebviewViewProvider {
     this.controller?.dispose();
     this.controller = new GitLogController();
     this.controller.attachWebview(webviewView.webview);
+    this.controller.setVisible(webviewView.visible);
+
+    webviewView.onDidChangeVisibility(() => {
+      this.controller?.setVisible(webviewView.visible);
+    });
 
     webviewView.onDidDispose(() => {
       this.controller?.dispose();

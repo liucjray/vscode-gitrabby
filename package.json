@@ -104,6 +104,17 @@
           ],
           "default": "editor",
           "description": "Where to open Git Log when running GitRabby: Open Git Log."
+        },
+        "gitrabby.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically refresh Git Log when commits, branches, or refs change in .git."
+        },
+        "gitrabby.autoRefreshIntervalSeconds": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Optional periodic refresh interval in seconds (0 disables polling)."
         }
       }
     }
