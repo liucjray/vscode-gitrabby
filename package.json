@@ -1,6 +1,6 @@
 {
-  "name": "vscode-git-graph",
-  "displayName": "Git Graph (PhpStorm Style)",
+  "name": "gitrabby",
+  "displayName": "GitRabby",
   "description": "High-density Git Log, multi-lane commit graph, and side-by-side diff viewer inspired by PhpStorm's Git tool window.",
   "version": "0.1.0",
   "publisher": "local",
@@ -20,24 +20,24 @@
   "contributes": {
     "commands": [
       {
-        "command": "gitGraph.open",
-        "title": "Git Graph: Open Git Log",
+        "command": "gitrabby.open",
+        "title": "GitRabby: Open Git Log",
         "icon": "$(git-branch)"
       },
       {
-        "command": "gitGraph.focusPanel",
-        "title": "Git Graph: Focus Git Log Panel",
+        "command": "gitrabby.focusPanel",
+        "title": "GitRabby: Focus Git Log Panel",
         "icon": "$(git-branch)"
       },
       {
-        "command": "gitGraph.refresh",
-        "title": "Git Graph: Refresh",
+        "command": "gitrabby.refresh",
+        "title": "GitRabby: Refresh",
         "icon": "$(refresh)"
       }
     ],
     "keybindings": [
       {
-        "command": "gitGraph.open",
+        "command": "gitrabby.open",
         "key": "ctrl+alt+shift+g",
         "mac": "cmd+alt+shift+g"
       }
@@ -45,17 +45,17 @@
     "viewsContainers": {
       "panel": [
         {
-          "id": "gitGraphPanel",
-          "title": "Git Log",
+          "id": "gitrabbyPanel",
+          "title": "GitRabby",
           "icon": "resources/git-branch.svg"
         }
       ]
     },
     "views": {
-      "gitGraphPanel": [
+      "gitrabbyPanel": [
         {
           "type": "webview",
-          "id": "gitGraph.logView",
+          "id": "gitrabby.logView",
           "name": "Log"
         }
       ]
@@ -63,37 +63,37 @@
     "menus": {
       "scm/title": [
         {
-          "command": "gitGraph.open",
+          "command": "gitrabby.open",
           "when": "scmProvider == git",
           "group": "navigation"
         }
       ],
       "view/title": [
         {
-          "command": "gitGraph.refresh",
-          "when": "view == gitGraph.logView",
+          "command": "gitrabby.refresh",
+          "when": "view == gitrabby.logView",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Git Graph",
+      "title": "GitRabby",
       "properties": {
-        "gitGraph.historyLimit": {
+        "gitrabby.historyLimit": {
           "type": "number",
           "default": 1000,
           "minimum": 50,
           "maximum": 20000,
           "description": "Maximum number of commits to load per query."
         },
-        "gitGraph.openLocation": {
+        "gitrabby.openLocation": {
           "type": "string",
           "enum": [
             "editor",
             "panel"
           ],
           "default": "editor",
-          "description": "Where to open Git Log when running Git Graph: Open Git Log."
+          "description": "Where to open Git Log when running GitRabby: Open Git Log."
         }
       }
     }

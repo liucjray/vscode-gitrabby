@@ -41,7 +41,7 @@ export class GitLogController implements vscode.Disposable {
   }
 
   private getHistoryLimit(): number {
-    const cfg = vscode.workspace.getConfiguration('gitGraph');
+    const cfg = vscode.workspace.getConfiguration('gitrabby');
     const configured = cfg.get<number>('historyLimit');
     return configured && configured > 0 ? configured : DEFAULT_HISTORY_LIMIT;
   }

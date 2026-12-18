@@ -14,7 +14,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${cspSource} data:;" />
-  <title>Git Log</title>
+  <title>GitRabby</title>
   <style>
     :root {
       --bg: var(--vscode-editor-background, #1e1f22);
@@ -819,7 +819,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         </div>
       </div>
 
-      <button id="refreshBtn" class="btn" type="button" title="Refresh Git Log">Refresh</button>
+      <button id="refreshBtn" class="btn" type="button" title="Refresh GitRabby">Refresh</button>
     </header>
 
     <div id="errorBanner" class="error-banner" role="alert">

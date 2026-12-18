@@ -12,8 +12,8 @@ export class GitLogPanelManager implements vscode.Disposable {
     }
 
     const panel = vscode.window.createWebviewPanel(
-      'gitGraph.logPanel',
-      'Git Log',
+      'gitrabby.logPanel',
+      'GitRabby',
       vscode.ViewColumn.Active,
       {
         enableScripts: true,
@@ -55,19 +55,19 @@ export function registerCommands(
   viewProvider: GitLogViewProvider,
 ): void {
   context.subscriptions.push(
-    vscode.commands.registerCommand('gitGraph.open', async () => {
-      const cfg = vscode.workspace.getConfiguration('gitGraph');
+    vscode.commands.registerCommand('gitrabby.open', async () => {
+      const cfg = vscode.workspace.getConfiguration('gitrabby');
       const location = cfg.get<string>('openLocation') ?? 'editor';
       if (location === 'panel') {
-        await vscode.commands.executeCommand('gitGraph.logView.focus');
+        await vscode.commands.executeCommand('gitrabby.logView.focus');
       } else {
         panelManager.openOrReveal(context.extensionUri);
       }
     }),
-    vscode.commands.registerCommand('gitGraph.focusPanel', async () => {
-      await vscode.commands.executeCommand('gitGraph.logView.focus');
+    vscode.commands.registerCommand('gitrabby.focusPanel', async () => {
+      await vscode.commands.executeCommand('gitrabby.logView.focus');
     }),
-    vscode.commands.registerCommand('gitGraph.refresh', async () => {
+    vscode.commands.registerCommand('gitrabby.refresh', async () => {
       await Promise.all([panelManager.refresh(), viewProvider.refresh()]);
     }),
   );

@@ -15,7 +15,7 @@ import { computeGraphLayout } from '../git/graphLayout';
 import { loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 
 function createFixtureRepo(): { dir: string; git: (...args: string[]) => Buffer } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-git-graph-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitrabby-test-'));
   const env = {
     ...process.env,
     GIT_CONFIG_GLOBAL: os.devNull,
@@ -183,7 +183,7 @@ describe('Git read-only integration', () => {
   });
 
   it('enforces the 1000+ commit limit and sets limited=true', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-git-graph-limit-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitrabby-limit-'));
     const env = {
       ...process.env,
       GIT_CONFIG_GLOBAL: os.devNull,

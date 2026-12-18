@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { loadBlob } from '../git/diffService';
 import { FileChange } from '../git/types';
 
-export const GIT_READONLY_SCHEME = 'git-graph-readonly';
+export const GIT_READONLY_SCHEME = 'gitrabby-readonly';
 
 export interface ReadonlyUriParams {
   repoRoot: string;
@@ -49,15 +49,15 @@ export class GitReadonlyContentProvider implements vscode.TextDocumentContentPro
     try {
       const blob = await loadBlob(repoRoot, oid, mode, filePath, revision);
       if (blob.isTooLarge) {
-        return `[Git Graph] Preview unavailable: file exceeds 1 MiB (${blob.size.toLocaleString()} bytes).\n`;
+        return `[GitRabby] Preview unavailable: file exceeds 1 MiB (${blob.size.toLocaleString()} bytes).\n`;
       }
       if (blob.isBinary) {
-        return `[Git Graph] Binary file (${blob.size.toLocaleString()} bytes) — text diff unavailable.\n`;
+        return `[GitRabby] Binary file (${blob.size.toLocaleString()} bytes) — text diff unavailable.\n`;
       }
       return blob.buffer.toString('utf8');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      return `[Git Graph] Unable to load file blob (${oid.slice(0, 7)}): ${message}\n`;
+      return `[GitRabby] Unable to load file blob (${oid.slice(0, 7)}): ${message}\n`;
     }
   }
 

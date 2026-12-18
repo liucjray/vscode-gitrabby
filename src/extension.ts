@@ -18,7 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
       GIT_READONLY_SCHEME,
       readonlyProvider,
     ),
-    vscode.window.registerWebviewViewProvider('gitGraph.logView', viewProvider, {
+    vscode.window.registerWebviewViewProvider('gitrabby.logView', viewProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
   );
