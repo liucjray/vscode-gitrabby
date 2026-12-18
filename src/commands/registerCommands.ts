@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { openWorkingTreeFile } from '../providers/gitReadonlyProvider';
+import { resolveReadonlyUriToWorkingTree } from '../providers/readonlyUri';
 import { GitLogController, GitLogViewProvider } from '../webview/gitLogController';
 
 export class GitLogPanelManager implements vscode.Disposable {
@@ -69,6 +71,24 @@ export function registerCommands(
     }),
     vscode.commands.registerCommand('gitrabby.refresh', async () => {
       await Promise.all([panelManager.refresh(), viewProvider.refresh()]);
+    }),
+    vscode.commands.registerCommand('gitrabby.jumpToSource', async () => {
+      let target = null;
+      const activeUri = vscode.window.activeTextEditor?.document.uri;
+      if (activeUri) {
+        target = resolveReadonlyUriToWorkingTree(activeUri);
+      }
+      if (!target) {
+        const activeInput = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        if (activeInput instanceof vscode.TabInputTextDiff) {
+          target =
+            resolveReadonlyUriToWorkingTree(activeInput.modified) ??
+            resolveReadonlyUriToWorkingTree(activeInput.original);
+        }
+      }
+      if (target) {
+        await openWorkingTreeFile(target.repoRoot, target.relPath);
+      }
     }),
   );
 }

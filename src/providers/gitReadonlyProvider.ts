@@ -1,8 +1,10 @@
+import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import { loadBlob } from '../git/diffService';
 import { FileChange } from '../git/types';
+import { GIT_READONLY_SCHEME, resolveChangeToWorkingTree } from './readonlyUri';
 
-export const GIT_READONLY_SCHEME = 'gitrabby-readonly';
+export { GIT_READONLY_SCHEME };
 
 export interface ReadonlyUriParams {
   repoRoot: string;
@@ -99,4 +101,20 @@ export async function openCommitFileDiff(
       : `${rightPath} (${shortParent} ↔ ${shortCommit})`;
 
   await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
+}
+
+export async function openWorkingTreeFile(repoRoot: string, relPath: string): Promise<void> {
+  const target = resolveChangeToWorkingTree(repoRoot, {
+    newPath: relPath,
+    oldPath: relPath,
+    displayPath: relPath,
+  });
+  if (!target) {
+    return;
+  }
+  if (!fs.existsSync(target.absPath)) {
+    void vscode.window.showInformationMessage(`File not found in working tree: ${target.relPath}`);
+    return;
+  }
+  await vscode.window.showTextDocument(vscode.Uri.file(target.absPath), { preview: false });
 }

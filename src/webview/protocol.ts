@@ -35,6 +35,11 @@ export type WebviewToHostMessage =
       parentOid?: string;
       change: FileChange;
     }
+  | {
+      type: 'openSourceFile';
+      repoId: string;
+      change: FileChange;
+    }
   | { type: 'refresh'; repoId?: string; filter?: LogFilter }
   | { type: 'inspectReset'; repoId: string; targetOid: string }
   | { type: 'executeReset'; repoId: string; targetOid: string; mode: ResetMode }

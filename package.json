@@ -34,6 +34,10 @@
         "command": "gitrabby.refresh",
         "title": "GitRabby: Refresh",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "gitrabby.jumpToSource",
+        "title": "GitRabby: Jump to Source"
       }
     ],
     "keybindings": [
@@ -41,6 +45,11 @@
         "command": "gitrabby.open",
         "key": "ctrl+alt+shift+g",
         "mac": "cmd+alt+shift+g"
+      },
+      {
+        "command": "gitrabby.jumpToSource",
+        "key": "f4",
+        "when": "resourceScheme == gitrabby-readonly"
       }
     ],
     "viewsContainers": {

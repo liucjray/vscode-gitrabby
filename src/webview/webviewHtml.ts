@@ -760,6 +760,16 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       background: var(--bg-hover);
     }
 
+    .file-row.selected {
+      background: var(--bg-selected);
+      color: var(--fg-selected);
+    }
+
+    .file-row.selected .file-dir {
+      color: var(--fg-selected);
+      opacity: 0.85;
+    }
+
     .file-status {
       width: 14px;
       text-align: center;
@@ -1198,7 +1208,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             <button id="viewFlatBtn" class="btn" type="button" title="Flat list view">Flat</button>
           </div>
         </div>
-        <div id="filesList" class="files-list"></div>
+        <div id="filesList" class="files-list" tabindex="0" role="listbox" aria-label="Changed files"></div>
         <div id="splitterDetails" class="splitter-horizontal" data-splitter="details"></div>
         <div id="detailsHeader" class="details-header">
           <div class="empty-state">Select a commit to inspect details and changed files.</div>
@@ -1213,6 +1223,13 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     <button id="ctxRevertBtn" class="context-menu-item" type="button" role="menuitem">Revert Commit...</button>
     <div class="context-menu-sep"></div>
     <button id="ctxCopyHashBtn" class="context-menu-item" type="button" role="menuitem">Copy Revision Number</button>
+  </div>
+
+  <div id="fileContextMenu" class="context-menu" role="menu">
+    <button id="ctxFileJumpBtn" class="context-menu-item" type="button" role="menuitem">
+      <span>Jump to Source</span><span style="opacity:0.65;margin-left:16px;">F4</span>
+    </button>
+    <button id="ctxFileDiffBtn" class="context-menu-item" type="button" role="menuitem">Show Diff</button>
   </div>
 
   <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
@@ -1347,7 +1364,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         changes: [],
         activeParentOid: undefined,
         filesViewMode: 'tree',
-        collapsedDirs: {}
+        collapsedDirs: {},
+        selectedFileIndex: -1
       };
 
       const el = {
@@ -1383,6 +1401,9 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         ctxSquashBtn: document.getElementById('ctxSquashBtn'),
         ctxRevertBtn: document.getElementById('ctxRevertBtn'),
         ctxCopyHashBtn: document.getElementById('ctxCopyHashBtn'),
+        fileContextMenu: document.getElementById('fileContextMenu'),
+        ctxFileJumpBtn: document.getElementById('ctxFileJumpBtn'),
+        ctxFileDiffBtn: document.getElementById('ctxFileDiffBtn'),
         resetModal: document.getElementById('resetModal'),
         resetSummary: document.getElementById('resetSummary'),
         resetHardWarning: document.getElementById('resetHardWarning'),
@@ -1925,7 +1946,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           const label = entry.change.status === 'R' && entry.change.oldPath
             ? entry.name + '  ←  ' + entry.change.oldPath
             : entry.name;
-          html += '<div class="file-row" data-file-index="' + entry.index + '" style="padding-left:' + pad + 'px" title="' + escapeHtml(entry.change.displayPath) + '">' +
+          const selCls = entry.index === state.selectedFileIndex ? ' selected' : '';
+          html += '<div class="file-row' + selCls + '" data-file-index="' + entry.index + '" style="padding-left:' + pad + 'px" title="' + escapeHtml(entry.change.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
             '<span class="file-status status-' + escapeHtml(entry.change.status) + '">' + escapeHtml(entry.change.status) + '</span>' +
             '<span class="file-name">' + escapeHtml(label) + '</span>' +
             '</div>';
@@ -1947,7 +1969,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             const fileName = parts.pop() || c.displayPath;
             const dir = parts.join('/');
             const label = c.status === 'R' && c.oldPath ? fileName + ' ← ' + c.oldPath : fileName;
-            return '<div class="file-row" data-file-index="' + idx + '" title="' + escapeHtml(c.displayPath) + '">' +
+            const selCls = idx === state.selectedFileIndex ? ' selected' : '';
+            return '<div class="file-row' + selCls + '" data-file-index="' + idx + '" title="' + escapeHtml(c.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
               '<span class="file-status status-' + escapeHtml(c.status) + '">' + escapeHtml(c.status) + '</span>' +
               '<span class="file-name">' + escapeHtml(label) + '</span>' +
               (dir ? '<span class="file-dir">' + escapeHtml(dir) + '</span>' : '') +
@@ -2129,6 +2152,9 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
       function hideContextMenu() {
         el.commitContextMenu.classList.remove('visible');
+        if (el.fileContextMenu) {
+          el.fileContextMenu.classList.remove('visible');
+        }
       }
 
       function showContextMenu(x, y) {
@@ -2284,7 +2310,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       });
 
       document.addEventListener('click', (event) => {
-        if (!el.commitContextMenu.contains(event.target)) {
+        if (!el.commitContextMenu.contains(event.target) && !el.fileContextMenu.contains(event.target)) {
           hideContextMenu();
         }
       });
@@ -2295,6 +2321,18 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           closeResetModal();
           closeSquashModal();
           closeRevertModal();
+          return;
+        }
+        if (event.key === 'F4' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+          const tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+          const modalOpen =
+            el.resetModal.classList.contains('visible') ||
+            el.squashModal.classList.contains('visible') ||
+            el.revertModal.classList.contains('visible');
+          if (!modalOpen && tag !== 'input' && tag !== 'textarea' && tag !== 'select' && state.selectedFileIndex >= 0) {
+            event.preventDefault();
+            openSourceFileByIndex(state.selectedFileIndex);
+          }
         }
       });
 
@@ -2446,7 +2484,73 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         renderChangedFiles();
       });
 
+      function selectFileByIndex(index) {
+        if (index < 0 || index >= state.changes.length) {
+          state.selectedFileIndex = -1;
+        } else {
+          state.selectedFileIndex = index;
+        }
+        const rows = el.filesList.querySelectorAll('.file-row');
+        rows.forEach((row) => {
+          const idx = Number.parseInt(row.getAttribute('data-file-index') || '-1', 10);
+          row.classList.toggle('selected', idx === state.selectedFileIndex);
+        });
+        const activeRow = el.filesList.querySelector('.file-row[data-file-index="' + state.selectedFileIndex + '"]');
+        if (activeRow && typeof activeRow.scrollIntoView === 'function') {
+          activeRow.scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      function openFileDiffByIndex(index) {
+        const change = state.changes[index];
+        if (change && state.activeRepoId && state.details) {
+          vscode.postMessage({
+            type: 'openDiff',
+            repoId: state.activeRepoId,
+            commitOid: state.details.oid,
+            parentOid: state.activeParentOid ?? state.details.parents[0],
+            change
+          });
+        }
+      }
+
+      function openSourceFileByIndex(index) {
+        const change = state.changes[index];
+        if (change && state.activeRepoId) {
+          vscode.postMessage({
+            type: 'openSourceFile',
+            repoId: state.activeRepoId,
+            change
+          });
+        }
+      }
+
+      function showFileContextMenu(x, y) {
+        hideContextMenu();
+        el.fileContextMenu.classList.add('visible');
+        const menuRect = el.fileContextMenu.getBoundingClientRect();
+        const left = Math.min(x, Math.max(4, window.innerWidth - menuRect.width - 4));
+        const top = Math.min(y, Math.max(4, window.innerHeight - menuRect.height - 4));
+        el.fileContextMenu.style.left = left + 'px';
+        el.fileContextMenu.style.top = top + 'px';
+      }
+
+      el.ctxFileJumpBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.selectedFileIndex >= 0) {
+          openSourceFileByIndex(state.selectedFileIndex);
+        }
+      });
+
+      el.ctxFileDiffBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.selectedFileIndex >= 0) {
+          openFileDiffByIndex(state.selectedFileIndex);
+        }
+      });
+
       el.filesList.addEventListener('click', (event) => {
+        hideContextMenu();
         const folderRow = event.target.closest('.folder-row');
         if (folderRow) {
           const dir = folderRow.getAttribute('data-dir');
@@ -2459,16 +2563,39 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         const fileRow = event.target.closest('.file-row');
         if (fileRow && state.activeRepoId && state.details) {
           const idx = Number.parseInt(fileRow.getAttribute('data-file-index') || '-1', 10);
-          const change = state.changes[idx];
-          if (change) {
-            vscode.postMessage({
-              type: 'openDiff',
-              repoId: state.activeRepoId,
-              commitOid: state.details.oid,
-              parentOid: state.activeParentOid ?? state.details.parents[0],
-              change
-            });
+          if (idx >= 0) {
+            el.filesList.focus();
+            selectFileByIndex(idx);
+            openFileDiffByIndex(idx);
           }
+        }
+      });
+
+      el.filesList.addEventListener('contextmenu', (event) => {
+        const fileRow = event.target.closest('.file-row');
+        if (!fileRow) return;
+        event.preventDefault();
+        const idx = Number.parseInt(fileRow.getAttribute('data-file-index') || '-1', 10);
+        if (idx >= 0) {
+          el.filesList.focus();
+          selectFileByIndex(idx);
+          showFileContextMenu(event.clientX, event.clientY);
+        }
+      });
+
+      el.filesList.addEventListener('keydown', (event) => {
+        if (!state.changes.length) return;
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          const next = Math.min(state.changes.length - 1, Math.max(0, state.selectedFileIndex + 1));
+          selectFileByIndex(next);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          const next = Math.max(0, state.selectedFileIndex <= 0 ? 0 : state.selectedFileIndex - 1);
+          selectFileByIndex(next);
+        } else if (event.key === 'Enter' && state.selectedFileIndex >= 0) {
+          event.preventDefault();
+          openFileDiffByIndex(state.selectedFileIndex);
         }
       });
 
@@ -2583,6 +2710,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             if (msg.repoId === state.activeRepoId && msg.details.oid === state.selectedOid) {
               state.details = msg.details;
               state.changes = msg.changes || [];
+              state.selectedFileIndex = -1;
               state.activeParentOid = msg.activeParentOid;
               renderDetails();
             }

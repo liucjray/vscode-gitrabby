@@ -4,7 +4,7 @@ import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
 import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 import { LogFilter, RepoInfo } from '../git/types';
-import { openCommitFileDiff } from '../providers/gitReadonlyProvider';
+import { openCommitFileDiff, openWorkingTreeFile } from '../providers/gitReadonlyProvider';
 import {
   abortRebase,
   abortRevert,
@@ -183,6 +183,21 @@ export class GitLogController implements vscode.Disposable {
         }
         try {
           await openCommitFileDiff(repo.root, msg.commitOid, msg.parentOid, msg.change);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'openSourceFile': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const relPath = msg.change.newPath || msg.change.oldPath || msg.change.displayPath;
+          await openWorkingTreeFile(repo.root, relPath);
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });
