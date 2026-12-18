@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { loadChanges, loadCommitDetails } from '../git/diffService';
+import { loadChanges, loadCommitDetails, loadMultiCommitChanges } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
 import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
@@ -256,6 +256,32 @@ export class GitLogController implements vscode.Disposable {
             details,
             changes,
             activeParentOid,
+          });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'selectCommits': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo || msg.commits.length < 2) {
+          return;
+        }
+        try {
+          const result = await loadMultiCommitChanges(repo.root, msg.commits);
+          this.post({
+            type: 'multiCommitDetailsLoaded',
+            repoId: msg.repoId,
+            commits: msg.commits.map((c) => ({
+              oid: c.oid,
+              shortOid: c.shortOid ?? c.oid.slice(0, 7),
+              subject: c.subject ?? '',
+            })),
+            baseOid: result.baseOid,
+            targetOid: result.targetOid,
+            changes: result.changes,
           });
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);

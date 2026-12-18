@@ -839,6 +839,44 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       flex-shrink: 1;
     }
 
+    .file-identical-tag {
+      color: var(--fg-muted);
+      font-size: 10.5px;
+      font-style: italic;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    .multi-commit-list {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11.5px;
+    }
+
+    .multi-commit-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .multi-commit-item code {
+      font-family: var(--vscode-editor-font-family, monospace);
+      color: #6897bb;
+      flex-shrink: 0;
+    }
+
+    .multi-commit-item span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--fg);
+    }
+
     .empty-state {
       padding: 16px;
       color: var(--fg-muted);
@@ -1464,6 +1502,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         dropInspection: null,
         filter: { search: '', regex: false, matchCase: false, since: '', sinceLabel: 'All', refs: [], author: '' },
         details: null,
+        multiDetails: null,
         changes: [],
         activeParentOid: undefined,
         filesViewMode: 'tree',
@@ -2046,13 +2085,30 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         }
 
         if (state.activeRepoId && primaryCommit) {
-          vscode.postMessage({
-            type: 'selectCommit',
-            repoId: state.activeRepoId,
-            oid: primaryCommit.oid,
-            parents: primaryCommit.parents,
-            parentOid: parentOid
-          });
+          if (selectedOids.length >= 2) {
+            const oldestFirst = state.commits
+              .filter((c) => selectedSet.has(c.oid))
+              .reverse()
+              .map((c) => ({
+                oid: c.oid,
+                parents: c.parents,
+                shortOid: c.shortOid,
+                subject: c.subject
+              }));
+            vscode.postMessage({
+              type: 'selectCommits',
+              repoId: state.activeRepoId,
+              commits: oldestFirst
+            });
+          } else {
+            vscode.postMessage({
+              type: 'selectCommit',
+              repoId: state.activeRepoId,
+              oid: primaryCommit.oid,
+              parents: primaryCommit.parents,
+              parentOid: parentOid
+            });
+          }
         }
       }
 
@@ -2095,6 +2151,21 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       }
 
       function renderDetails() {
+        const md = state.multiDetails;
+        if (md) {
+          el.parentCompareWrap.style.display = 'none';
+          const newestFirst = md.commits.slice().reverse();
+          const listHtml = newestFirst
+            .map((c) => '<li class="multi-commit-item"><code>' + escapeHtml(c.shortOid) + '</code><span title="' + escapeHtml(c.subject) + '">' + escapeHtml(c.subject) + '</span></li>')
+            .join('');
+          el.detailsHeader.innerHTML =
+            '<div class="details-subject">' + md.commits.length + ' commits selected</div>' +
+            '<div class="details-oneline">Comparing <code>' + escapeHtml(md.baseOid.slice(0, 7)) + '</code> &harr; <code>' + escapeHtml(md.targetOid.slice(0, 7)) + '</code></div>' +
+            '<ul class="multi-commit-list">' + listHtml + '</ul>';
+          renderChangedFiles();
+          return;
+        }
+
         const d = state.details;
         if (!d) {
           el.detailsHeader.innerHTML = '<div class="empty-state">Select a commit to inspect details and changed files.</div>';
@@ -2190,6 +2261,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           html += '<div class="file-row' + selCls + '" data-file-index="' + entry.index + '" style="padding-left:' + pad + 'px" title="' + escapeHtml(entry.change.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
             '<span class="file-status status-' + escapeHtml(entry.change.status) + '">' + escapeHtml(entry.change.status) + '</span>' +
             '<span class="file-name">' + escapeHtml(label) + '</span>' +
+            (entry.change.identical ? '<span class="file-identical-tag">(identical)</span>' : '') +
             '</div>';
         }
         return html;
@@ -2216,6 +2288,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             return '<div class="file-row' + selCls + '" data-file-index="' + idx + '" title="' + escapeHtml(c.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
               '<span class="file-status status-' + escapeHtml(c.status) + '">' + escapeHtml(c.status) + '</span>' +
               '<span class="file-name">' + escapeHtml(label) + '</span>' +
+              (c.identical ? '<span class="file-identical-tag">(identical)</span>' : '') +
               (dir ? '<span class="file-dir">' + escapeHtml(dir) + '</span>' : '') +
               '</div>';
           }).join('');
@@ -2899,7 +2972,16 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
       function openFileDiffByIndex(index) {
         const change = state.changes[index];
-        if (change && state.activeRepoId && state.details) {
+        if (!change || !state.activeRepoId) return;
+        if (state.multiDetails) {
+          vscode.postMessage({
+            type: 'openDiff',
+            repoId: state.activeRepoId,
+            commitOid: state.multiDetails.targetOid,
+            parentOid: state.multiDetails.baseOid,
+            change
+          });
+        } else if (state.details) {
           vscode.postMessage({
             type: 'openDiff',
             repoId: state.activeRepoId,
@@ -2957,7 +3039,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           return;
         }
         const fileRow = event.target.closest('.file-row');
-        if (fileRow && state.activeRepoId && state.details) {
+        if (fileRow && state.activeRepoId && (state.details || state.multiDetails)) {
           const idx = Number.parseInt(fileRow.getAttribute('data-file-index') || '-1', 10);
           if (idx >= 0) {
             el.filesList.focus();
@@ -3103,11 +3185,26 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             }
             break;
           case 'commitDetailsLoaded':
-            if (msg.repoId === state.activeRepoId && msg.details.oid === state.selectedOid) {
+            if (msg.repoId === state.activeRepoId && msg.details.oid === state.selectedOid && state.selectedOids.length <= 1) {
+              state.multiDetails = null;
               state.details = msg.details;
               state.changes = msg.changes || [];
               state.selectedFileIndex = -1;
               state.activeParentOid = msg.activeParentOid;
+              renderDetails();
+            }
+            break;
+          case 'multiCommitDetailsLoaded':
+            if (msg.repoId === state.activeRepoId && state.selectedOids.length >= 2) {
+              state.details = null;
+              state.multiDetails = {
+                commits: msg.commits || [],
+                baseOid: msg.baseOid,
+                targetOid: msg.targetOid
+              };
+              state.changes = msg.changes || [];
+              state.selectedFileIndex = -1;
+              state.activeParentOid = msg.baseOid;
               renderDetails();
             }
             break;

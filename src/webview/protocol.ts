@@ -30,6 +30,16 @@ export type WebviewToHostMessage =
       parentOid?: string;
     }
   | {
+      type: 'selectCommits';
+      repoId: string;
+      commits: Array<{
+        oid: string;
+        parents: string[];
+        shortOid?: string;
+        subject?: string;
+      }>;
+    }
+  | {
       type: 'openDiff';
       repoId: string;
       commitOid: string;
@@ -79,6 +89,14 @@ export type HostToWebviewMessage =
       details: CommitDetails;
       changes: FileChange[];
       activeParentOid?: string;
+    }
+  | {
+      type: 'multiCommitDetailsLoaded';
+      repoId: string;
+      commits: Array<{ oid: string; shortOid: string; subject: string }>;
+      baseOid: string;
+      targetOid: string;
+      changes: FileChange[];
     }
   | { type: 'loading'; area: 'log' | 'details'; active: boolean }
   | { type: 'error'; message: string }

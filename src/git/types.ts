@@ -66,6 +66,7 @@ export interface FileChange {
   oldPath: string | null;
   newPath: string | null;
   displayPath: string;
+  identical?: boolean;
 }
 
 export interface CommitDetails {

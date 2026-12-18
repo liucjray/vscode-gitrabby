@@ -3,6 +3,7 @@ import { sanitizeControlChars } from './logParser';
 import { BlobContent, ChangeStatus, CommitDetails, FileChange } from './types';
 
 export const BLOB_SIZE_LIMIT = 1024 * 1024; // 1 MiB
+export const EMPTY_TREE_OID = '4b825dc642cb6eb9a060e54bf8d69288f1bee490';
 
 const VALID_STATUSES = new Set<string>(['A', 'M', 'D', 'R', 'C', 'T', 'U']);
 
@@ -99,6 +100,148 @@ export async function loadChanges(
   ]);
 
   return parseDiffTreeRaw(raw);
+}
+
+export interface MultiCommitDiffResult {
+  baseOid: string;
+  targetOid: string;
+  changes: FileChange[];
+}
+
+export async function loadMultiCommitChanges(
+  repoRoot: string,
+  commits: ReadonlyArray<{ oid: string; parents: readonly string[] }>,
+): Promise<MultiCommitDiffResult> {
+  if (commits.length < 2) {
+    throw new GitError('At least 2 commits are required for multi-commit diff.');
+  }
+
+  const oldest = commits[0];
+  const newest = commits[commits.length - 1];
+  const hasBaseParent = oldest.parents.length > 0;
+  const baseOid = hasBaseParent ? oldest.parents[0] : EMPTY_TREE_OID;
+  const targetOid = newest.oid;
+
+  const [netChanges, touchedLists] = await Promise.all([
+    hasBaseParent
+      ? runGit(repoRoot, [
+          'diff-tree',
+          '-r',
+          '--no-commit-id',
+          '--raw',
+          '-z',
+          '--no-abbrev',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--ignore-submodules=none',
+          '-M',
+          '-l1000',
+          baseOid,
+          targetOid,
+          '--',
+        ]).then(parseDiffTreeRaw)
+      : runGitText(repoRoot, ['ls-tree', '-r', '-z', '--full-tree', targetOid]).then((lsOut) => {
+          const entries: FileChange[] = [];
+          for (const entry of lsOut.split('\0')) {
+            if (!entry) continue;
+            const tabIdx = entry.indexOf('\t');
+            if (tabIdx <= 0) continue;
+            const meta = entry.slice(0, tabIdx).trim().split(/\s+/);
+            const filePath = entry.slice(tabIdx + 1);
+            if (meta.length >= 3 && filePath) {
+              entries.push({
+                status: 'A',
+                rawStatus: 'A',
+                oldMode: '000000',
+                newMode: meta[0],
+                oldOid: '0000000000000000000000000000000000000000',
+                newOid: meta[2],
+                oldPath: null,
+                newPath: filePath,
+                displayPath: sanitizeControlChars(filePath),
+              });
+            }
+          }
+          return entries;
+        }),
+    Promise.all(
+      commits.map(async (c) => {
+        const out = await runGit(repoRoot, [
+          'diff-tree',
+          '--no-commit-id',
+          '--name-only',
+          '-r',
+          '-z',
+          '--root',
+          c.oid,
+          '--',
+        ]);
+        return out
+          .toString('utf8')
+          .split('\0')
+          .filter(Boolean);
+      }),
+    ),
+  ]);
+
+  const netPaths = new Set<string>();
+  for (const ch of netChanges) {
+    if (ch.newPath) netPaths.add(ch.newPath);
+    if (ch.oldPath) netPaths.add(ch.oldPath);
+  }
+
+  const touchedSet = new Set<string>();
+  for (const list of touchedLists) {
+    for (const p of list) {
+      if (!netPaths.has(p)) {
+        touchedSet.add(p);
+      }
+    }
+  }
+
+  const identicalChanges: FileChange[] = await Promise.all(
+    Array.from(touchedSet)
+      .sort()
+      .map(async (filePath): Promise<FileChange> => {
+        let mode = '000000';
+        let oid = '0000000000000000000000000000000000000000';
+        if (hasBaseParent) {
+          try {
+            const lsOut = await runGitText(repoRoot, ['ls-tree', '-z', baseOid, '--', filePath]);
+            const firstEntry = lsOut.split('\0')[0] ?? '';
+            const tabIdx = firstEntry.indexOf('\t');
+            if (tabIdx > 0) {
+              const meta = firstEntry.slice(0, tabIdx).trim().split(/\s+/);
+              if (meta.length >= 3) {
+                mode = meta[0];
+                oid = meta[2];
+              }
+            }
+          } catch {
+            // Fall back to empty mode/oid if path did not exist at baseOid
+          }
+        }
+
+        return {
+          status: 'M',
+          rawStatus: 'M',
+          oldMode: mode,
+          newMode: mode,
+          oldOid: oid,
+          newOid: oid,
+          oldPath: filePath,
+          newPath: filePath,
+          displayPath: sanitizeControlChars(filePath),
+          identical: true,
+        };
+      }),
+  );
+
+  return {
+    baseOid,
+    targetOid,
+    changes: [...netChanges, ...identicalChanges],
+  };
 }
 
 export async function loadCommitDetails(

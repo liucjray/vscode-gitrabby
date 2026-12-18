@@ -6,9 +6,11 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   BLOB_SIZE_LIMIT,
+  EMPTY_TREE_OID,
   loadBlob,
   loadChanges,
   loadCommitDetails,
+  loadMultiCommitChanges,
 } from '../git/diffService';
 import { discoverRepos, getRepoRoot } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
@@ -213,6 +215,80 @@ describe('Git read-only integration', () => {
       const result = await loadCommits(dir);
       assert.equal(result.commits.length, 1000);
       assert.equal(result.limited, true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('computes combined multi-commit diff including cancelled-out identical files and root commits', async () => {
+    const { dir, git } = createFixtureRepo();
+    try {
+      // 1) Root commit
+      fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'initial\n', 'utf8');
+      git('add', 'CLAUDE.md');
+      git('commit', '-m', 'Root commit');
+      const cRoot = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+      // 2) Commit modifying CLAUDE.md + a.txt
+      fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'changed\n', 'utf8');
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'a1\n', 'utf8');
+      git('add', 'CLAUDE.md', 'a.txt');
+      git('commit', '-m', '000');
+      const c000 = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+      // 3) Revert CLAUDE.md back to 'initial\n' and edit b.txt
+      fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'initial\n', 'utf8');
+      fs.writeFileSync(path.join(dir, 'b.txt'), 'b1\n', 'utf8');
+      git('add', 'CLAUDE.md', 'b.txt');
+      git('commit', '-m', 'Revert "000"');
+      const cRev = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+      // Case A: multi-select 000 + Revert "000" -> CLAUDE.md identical, a.txt & b.txt added
+      const resRevert = await loadMultiCommitChanges(dir, [
+        { oid: c000, parents: [cRoot] },
+        { oid: cRev, parents: [c000] },
+      ]);
+      assert.equal(resRevert.baseOid, cRoot);
+      assert.equal(resRevert.targetOid, cRev);
+
+      const claudeChange = resRevert.changes.find((c) => c.displayPath === 'CLAUDE.md');
+      assert.ok(claudeChange, 'Expected CLAUDE.md in multi-commit changes');
+      assert.equal(claudeChange.identical, true);
+      assert.equal(claudeChange.oldOid, claudeChange.newOid);
+
+      const blobLeft = await loadBlob(dir, claudeChange.oldOid, claudeChange.oldMode, 'CLAUDE.md', resRevert.baseOid);
+      const blobRight = await loadBlob(dir, claudeChange.newOid, claudeChange.newMode, 'CLAUDE.md', resRevert.targetOid);
+      assert.equal(blobLeft.buffer.toString('utf8'), 'initial\n');
+      assert.equal(blobRight.buffer.toString('utf8'), 'initial\n');
+
+      // Case B: multi-select 2 consecutive commits editing same + different files
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n', 'utf8');
+      git('add', 'a.txt');
+      git('commit', '-m', 'Update a.txt');
+      const cA2 = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+      const resNet = await loadMultiCommitChanges(dir, [
+        { oid: cRev, parents: [c000] },
+        { oid: cA2, parents: [cRev] },
+      ]);
+      assert.equal(resNet.baseOid, c000);
+      assert.equal(resNet.targetOid, cA2);
+      const aChange = resNet.changes.find((c) => c.displayPath === 'a.txt');
+      const bChange = resNet.changes.find((c) => c.displayPath === 'b.txt');
+      assert.ok(aChange);
+      assert.ok(bChange);
+      const aNew = await loadBlob(dir, aChange.newOid, aChange.newMode, 'a.txt', resNet.targetOid);
+      assert.equal(aNew.buffer.toString('utf8'), 'a2\n');
+
+      // Case C: multi-select including root commit compares against empty tree
+      const resRoot = await loadMultiCommitChanges(dir, [
+        { oid: cRoot, parents: [] },
+        { oid: c000, parents: [cRoot] },
+      ]);
+      assert.equal(resRoot.baseOid, EMPTY_TREE_OID);
+      assert.equal(resRoot.targetOid, c000);
+      assert.ok(resRoot.changes.some((c) => c.displayPath === 'CLAUDE.md' && c.status === 'A'));
+      assert.ok(resRoot.changes.some((c) => c.displayPath === 'a.txt' && c.status === 'A'));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
