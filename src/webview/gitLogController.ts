@@ -1,0 +1,206 @@
+import * as vscode from 'vscode';
+import { loadChanges, loadCommitDetails } from '../git/diffService';
+import { discoverRepos } from '../git/gitRunner';
+import { computeGraphLayout } from '../git/graphLayout';
+import { DEFAULT_HISTORY_LIMIT, loadCommits, loadRefs } from '../git/logParser';
+import { LogFilter, RepoInfo } from '../git/types';
+import { openCommitFileDiff } from '../providers/gitReadonlyProvider';
+import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
+import { createNonce, renderWebviewHtml } from './webviewHtml';
+
+export class GitLogController implements vscode.Disposable {
+  private readonly disposables: vscode.Disposable[] = [];
+  private repos: RepoInfo[] = [];
+  private activeRepoId: string | null = null;
+  private lastFilter: LogFilter = {};
+  private webview: vscode.Webview | null = null;
+
+  public attachWebview(webview: vscode.Webview): void {
+    this.webview = webview;
+    webview.options = {
+      enableScripts: true,
+    };
+
+    const nonce = createNonce();
+    webview.html = renderWebviewHtml(webview.cspSource, nonce);
+
+    const sub = webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
+      void this.handleMessage(msg);
+    });
+    this.disposables.push(sub);
+  }
+
+  public async refresh(): Promise<void> {
+    await this.initializeRepos(true);
+  }
+
+  private post(message: HostToWebviewMessage): void {
+    if (this.webview) {
+      void this.webview.postMessage(message);
+    }
+  }
+
+  private getHistoryLimit(): number {
+    const cfg = vscode.workspace.getConfiguration('gitGraph');
+    const configured = cfg.get<number>('historyLimit');
+    return configured && configured > 0 ? configured : DEFAULT_HISTORY_LIMIT;
+  }
+
+  private async initializeRepos(keepActive = false): Promise<void> {
+    const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+    this.repos = await discoverRepos(folders);
+
+    if (!keepActive || !this.activeRepoId || !this.repos.some((r) => r.id === this.activeRepoId)) {
+      this.activeRepoId = this.repos[0]?.id ?? null;
+    }
+
+    this.post({
+      type: 'init',
+      repos: this.repos,
+      activeRepoId: this.activeRepoId,
+    });
+
+    if (this.activeRepoId) {
+      await this.loadRepoData(this.activeRepoId, this.lastFilter);
+    } else {
+      this.post({
+        type: 'error',
+        message: 'No Git repository found in the current workspace.',
+      });
+    }
+  }
+
+  private async loadRepoData(repoId: string, filter: LogFilter): Promise<void> {
+    const repo = this.repos.find((r) => r.id === repoId);
+    if (!repo) {
+      return;
+    }
+
+    try {
+      const limit = filter.limit ?? this.getHistoryLimit();
+      const effectiveFilter: LogFilter = { ...filter, limit };
+      this.lastFilter = effectiveFilter;
+
+      const [snapshot, log] = await Promise.all([
+        loadRefs(repo.root),
+        loadCommits(repo.root, effectiveFilter),
+      ]);
+
+      const layout = computeGraphLayout(log.commits);
+      this.post({
+        type: 'refsLoaded',
+        repoId,
+        snapshot,
+      });
+      this.post({
+        type: 'logLoaded',
+        repoId,
+        result: {
+          commits: log.commits,
+          layout,
+          limited: log.limited,
+        },
+        filter: effectiveFilter,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.post({ type: 'error', message });
+    }
+  }
+
+  private async handleMessage(msg: WebviewToHostMessage): Promise<void> {
+    switch (msg.type) {
+      case 'ready':
+        await this.initializeRepos(false);
+        break;
+
+      case 'selectRepo':
+        this.activeRepoId = msg.repoId;
+        this.lastFilter = {};
+        await this.loadRepoData(msg.repoId, {});
+        break;
+
+      case 'loadLog':
+        await this.loadRepoData(msg.repoId, msg.filter);
+        break;
+
+      case 'selectCommit': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const [details, changes] = await Promise.all([
+            loadCommitDetails(repo.root, msg.oid),
+            loadChanges(repo.root, msg.oid, msg.parents, msg.parentOid),
+          ]);
+          const activeParentOid =
+            msg.parentOid ?? (msg.parents.length > 0 ? msg.parents[0] : undefined);
+          this.post({
+            type: 'commitDetailsLoaded',
+            repoId: msg.repoId,
+            details,
+            changes,
+            activeParentOid,
+          });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'openDiff': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await openCommitFileDiff(repo.root, msg.commitOid, msg.parentOid, msg.change);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'refresh':
+        if (msg.repoId) {
+          this.activeRepoId = msg.repoId;
+        }
+        if (msg.filter) {
+          this.lastFilter = msg.filter;
+        }
+        await this.initializeRepos(true);
+        break;
+    }
+  }
+
+  public dispose(): void {
+    while (this.disposables.length > 0) {
+      this.disposables.pop()?.dispose();
+    }
+    this.webview = null;
+  }
+}
+
+export class GitLogViewProvider implements vscode.WebviewViewProvider {
+  private controller: GitLogController | null = null;
+
+  public resolveWebviewView(webviewView: vscode.WebviewView): void {
+    this.controller?.dispose();
+    this.controller = new GitLogController();
+    this.controller.attachWebview(webviewView.webview);
+
+    webviewView.onDidDispose(() => {
+      this.controller?.dispose();
+      this.controller = null;
+    });
+  }
+
+  public async refresh(): Promise<void> {
+    if (this.controller) {
+      await this.controller.refresh();
+    }
+  }
+}

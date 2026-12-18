@@ -1,0 +1,74 @@
+import * as vscode from 'vscode';
+import { GitLogController, GitLogViewProvider } from '../webview/gitLogController';
+
+export class GitLogPanelManager implements vscode.Disposable {
+  private panel: vscode.WebviewPanel | null = null;
+  private controller: GitLogController | null = null;
+
+  public openOrReveal(extensionUri: vscode.Uri): void {
+    if (this.panel) {
+      this.panel.reveal(vscode.ViewColumn.Active);
+      return;
+    }
+
+    const panel = vscode.window.createWebviewPanel(
+      'gitGraph.logPanel',
+      'Git Log',
+      vscode.ViewColumn.Active,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: [extensionUri],
+      },
+    );
+
+    const controller = new GitLogController();
+    controller.attachWebview(panel.webview);
+
+    panel.onDidDispose(() => {
+      controller.dispose();
+      this.controller = null;
+      this.panel = null;
+    });
+
+    this.panel = panel;
+    this.controller = controller;
+  }
+
+  public async refresh(): Promise<void> {
+    if (this.controller) {
+      await this.controller.refresh();
+    }
+  }
+
+  public dispose(): void {
+    this.controller?.dispose();
+    this.panel?.dispose();
+    this.controller = null;
+    this.panel = null;
+  }
+}
+
+export function registerCommands(
+  context: vscode.ExtensionContext,
+  panelManager: GitLogPanelManager,
+  viewProvider: GitLogViewProvider,
+): void {
+  context.subscriptions.push(
+    vscode.commands.registerCommand('gitGraph.open', async () => {
+      const cfg = vscode.workspace.getConfiguration('gitGraph');
+      const location = cfg.get<string>('openLocation') ?? 'editor';
+      if (location === 'panel') {
+        await vscode.commands.executeCommand('gitGraph.logView.focus');
+      } else {
+        panelManager.openOrReveal(context.extensionUri);
+      }
+    }),
+    vscode.commands.registerCommand('gitGraph.focusPanel', async () => {
+      await vscode.commands.executeCommand('gitGraph.logView.focus');
+    }),
+    vscode.commands.registerCommand('gitGraph.refresh', async () => {
+      await Promise.all([panelManager.refresh(), viewProvider.refresh()]);
+    }),
+  );
+}

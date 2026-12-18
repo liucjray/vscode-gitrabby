@@ -1,0 +1,26 @@
+import * as assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import * as vm from 'node:vm';
+import { createNonce, renderWebviewHtml } from '../webview/webviewHtml';
+
+describe('webviewHtml', () => {
+  it('renders strict CSP, nonce, required panes, and valid embedded JS', () => {
+    const nonce = createNonce();
+    assert.equal(nonce.length, 32);
+
+    const html = renderWebviewHtml('https://vscode-resource.example', nonce);
+    assert.ok(html.includes(`script-src 'nonce-${nonce}'`));
+    assert.ok(html.includes("default-src 'none'"));
+    assert.ok(html.includes('id="refsTree"'));
+    assert.ok(html.includes('id="logList"'));
+    assert.ok(html.includes('id="detailsHeader"'));
+    assert.ok(html.includes('id="filesList"'));
+    assert.ok(html.includes('id="viewTreeBtn"'));
+    assert.ok(html.includes('id="viewFlatBtn"'));
+
+    const match = html.match(new RegExp(`<script nonce="${nonce}">([\\s\\S]*?)</script>`));
+    assert.ok(match, 'Expected embedded script block with matching nonce');
+    // Verify embedded JS parses with zero syntax errors
+    new vm.Script(match[1]);
+  });
+});

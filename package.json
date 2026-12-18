@@ -1,0 +1,112 @@
+{
+  "name": "vscode-git-graph",
+  "displayName": "Git Graph (PhpStorm Style)",
+  "description": "High-density Git Log, multi-lane commit graph, and side-by-side diff viewer inspired by PhpStorm's Git tool window.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace",
+    "ui"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitGraph.open",
+        "title": "Git Graph: Open Git Log",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "gitGraph.focusPanel",
+        "title": "Git Graph: Focus Git Log Panel",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "gitGraph.refresh",
+        "title": "Git Graph: Refresh",
+        "icon": "$(refresh)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "gitGraph.open",
+        "key": "ctrl+alt+shift+g",
+        "mac": "cmd+alt+shift+g"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "gitGraphPanel",
+          "title": "Git Log",
+          "icon": "resources/git-branch.svg"
+        }
+      ]
+    },
+    "views": {
+      "gitGraphPanel": [
+        {
+          "type": "webview",
+          "id": "gitGraph.logView",
+          "name": "Log"
+        }
+      ]
+    },
+    "menus": {
+      "scm/title": [
+        {
+          "command": "gitGraph.open",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "gitGraph.refresh",
+          "when": "view == gitGraph.logView",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Git Graph",
+      "properties": {
+        "gitGraph.historyLimit": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 50,
+          "maximum": 20000,
+          "description": "Maximum number of commits to load per query."
+        },
+        "gitGraph.openLocation": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "panel"
+          ],
+          "default": "editor",
+          "description": "Where to open Git Log when running Git Graph: Open Git Log."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test dist/test/*.test.js",
+    "package": "npm run compile && npx --yes @vscode/vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.7.2"
+  }
+}
