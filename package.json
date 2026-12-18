@@ -6,6 +6,10 @@
   "icon": "resources/gitrabby-icon.png",
   "publisher": "local",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liucjray/vscode-gitrabby.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -123,7 +127,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node --test dist/test/*.test.js",
-    "package": "npm run compile && npx --yes @vscode/vsce package --allow-missing-repository"
+    "package": "npm run compile && npx --yes @vscode/vsce package"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
