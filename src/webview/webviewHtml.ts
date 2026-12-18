@@ -385,6 +385,18 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       background: var(--focus-border);
     }
 
+    .splitter-horizontal {
+      height: 4px;
+      background: var(--border);
+      cursor: row-resize;
+      flex-shrink: 0;
+      transition: background 0.1s;
+    }
+
+    .splitter-horizontal:hover, .splitter-horizontal.dragging {
+      background: var(--focus-border);
+    }
+
     /* Left Pane: Branches & Refs Tree */
     .refs-header {
       padding: 5px 8px;
@@ -648,13 +660,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       flex-shrink: 0;
     }
 
-    /* Right Pane: Commit Details & Changed Files */
+    /* Right Pane: Changed Files (top) & Commit Details (bottom) */
     .details-header {
       padding: 10px;
-      border-bottom: 1px solid var(--border);
+      border-top: 1px solid var(--border);
       user-select: text;
       flex-shrink: 0;
       max-height: 44%;
+      min-height: 72px;
       overflow-y: auto;
     }
 
@@ -727,6 +740,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
     .files-list {
       flex: 1;
+      min-height: 80px;
       overflow-y: auto;
       padding: 4px 0;
     }
@@ -1177,9 +1191,6 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       <div id="splitterRight" class="splitter" data-splitter="right"></div>
 
       <aside id="rightPane" class="pane pane-right">
-        <div id="detailsHeader" class="details-header">
-          <div class="empty-state">Select a commit to inspect details and changed files.</div>
-        </div>
         <div class="files-toolbar">
           <span id="filesCountLabel">Changed Files</span>
           <div class="files-toggle">
@@ -1188,6 +1199,10 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           </div>
         </div>
         <div id="filesList" class="files-list"></div>
+        <div id="splitterDetails" class="splitter-horizontal" data-splitter="details"></div>
+        <div id="detailsHeader" class="details-header">
+          <div class="empty-state">Select a commit to inspect details and changed files.</div>
+        </div>
       </aside>
     </main>
   </div>
@@ -1403,7 +1418,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         leftPane: document.getElementById('leftPane'),
         rightPane: document.getElementById('rightPane'),
         splitterLeft: document.getElementById('splitterLeft'),
-        splitterRight: document.getElementById('splitterRight')
+        splitterRight: document.getElementById('splitterRight'),
+        splitterDetails: document.getElementById('splitterDetails')
       };
 
       function escapeHtml(text) {
@@ -2484,6 +2500,33 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
 
       attachSplitter(el.splitterLeft, el.leftPane, 'left');
       attachSplitter(el.splitterRight, el.rightPane, 'right');
+
+      if (el.splitterDetails) {
+        el.splitterDetails.addEventListener('mousedown', (startEvt) => {
+          startEvt.preventDefault();
+          const startY = startEvt.clientY;
+          const startHeight = el.detailsHeader.getBoundingClientRect().height;
+          const paneHeight = el.rightPane.getBoundingClientRect().height;
+          el.splitterDetails.classList.add('dragging');
+
+          function onMove(moveEvt) {
+            const delta = startY - moveEvt.clientY;
+            const maxH = Math.max(120, paneHeight - 120);
+            const clamped = Math.max(72, Math.min(maxH, startHeight + delta));
+            el.detailsHeader.style.maxHeight = 'none';
+            el.detailsHeader.style.height = clamped + 'px';
+          }
+
+          function onUp() {
+            el.splitterDetails.classList.remove('dragging');
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+          }
+
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+      }
 
       // Message handler from Extension Host
       window.addEventListener('message', (event) => {

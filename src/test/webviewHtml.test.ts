@@ -23,6 +23,7 @@ describe('webviewHtml', () => {
     assert.ok(html.includes('id="revertModal"'));
     assert.ok(html.includes('id="rebaseBanner"'));
     assert.ok(html.includes('id="revertBanner"'));
+    assert.ok(html.indexOf('id="filesList"') < html.indexOf('id="detailsHeader"'));
     assert.ok(html.includes('id="branchFilterBtn"'));
     assert.ok(html.includes('id="branchDropdown"'));
     assert.ok(html.includes('id="authorFilterBtn"'));
