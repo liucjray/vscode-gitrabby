@@ -1696,6 +1696,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
               : el.dateDropdown;
         const isOpen = target.classList.contains('open');
         closeDropdowns();
+        hideContextMenu();
         if (!isOpen) {
           target.classList.add('open');
           if (which === 'branch') {
@@ -2505,6 +2506,22 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         if (event.key === 'Escape') {
           closeDropdowns();
         }
+      });
+
+      // Right-clicks do not fire 'click', so dismiss menus for them separately.
+      document.addEventListener('contextmenu', (event) => {
+        if (!event.target.closest('.filter-dropdown-wrap')) {
+          closeDropdowns();
+        }
+        if (!event.target.closest('.commit-row, .file-row')) {
+          hideContextMenu();
+        }
+      });
+
+      // Clicks outside the webview iframe never reach the document.
+      window.addEventListener('blur', () => {
+        closeDropdowns();
+        hideContextMenu();
       });
 
       el.refreshBtn.addEventListener('click', () => {
