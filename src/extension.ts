@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { registerDiffNavigation } from './diffNavigation';
 import { GitLogPanelManager, registerCommands } from './commands/registerCommands';
 import {
   GIT_READONLY_SCHEME,
@@ -24,6 +25,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   registerCommands(context, panelManager, viewProvider);
+  registerDiffNavigation(context);
 }
 
 export function deactivate(): void {

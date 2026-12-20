@@ -332,6 +332,14 @@ export const commitScript = `
           }
           showError(msg.error);
           updateControls();
+        } else if (msg.type === 'stepFile') {
+          const order = Array.from(document.querySelectorAll('.c-row.c-file')).map((row) => row.dataset.path);
+          // Past either end, wrap around to the other one.
+            const next = order[(order.indexOf(state.selected) + msg.direction + order.length) % order.length];
+          if (next !== undefined) {
+            select(next);
+            send('openDiff');
+          }
         } else if (msg.type === 'error') {
           showError(msg.message);
         }

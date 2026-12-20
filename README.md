@@ -4,6 +4,12 @@ The GitRabby panel has two tabs: **Log**, and **Commit**, a PhpStorm-style commi
 
 High-density Git Log, multi-lane commit graph, and side-by-side diff viewer for VS Code inspired by PhpStorm's Git tool window.
 
+## Diff Shortcuts
+
+In a diff opened by GitRabby: `Esc` closes it, `F7` / `Shift+F7` go to the next / previous difference and continue into the next / previous file, wrapping around from the last file to the first.
+
+If another keymap extension (such as JetBrains Keybindings) also binds `F7`, override it in your `keybindings.json` with `gitrabby.nextChange` / `gitrabby.previousChange` and `"when": "gitrabby.diffActive && editorTextFocus"`.
+
 ## Quick Install
 
 Install the latest `.vsix` from [GitHub Releases](https://github.com/liucjray/vscode-gitrabby/releases/latest) (no Node.js required):

@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { diffOpened, setFileStepper } from '../diffNavigation';
 import {
   commitFiles,
   loadCommitStatus,
@@ -123,7 +124,9 @@ export class CommitSession implements vscode.Disposable {
     }
     try {
       if (msg.type === 'openDiff') {
+        setFileStepper((direction) => this.post({ type: 'stepFile', direction }));
         await this.openDiff(repo.root, msg.path);
+        await diffOpened();
       } else if (msg.type === 'openSource') {
         await openWorkingTreeFile(repo.root, msg.path);
       } else if (msg.type === 'rollback') {

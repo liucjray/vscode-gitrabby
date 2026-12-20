@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { CommitSession } from './commitController';
+import { diffOpened, setFileStepper } from '../diffNavigation';
 import { loadChanges, loadCommitDetails, loadMultiCommitChanges, loadLocalChanges } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
@@ -305,7 +306,9 @@ export class GitLogController implements vscode.Disposable {
           return;
         }
         try {
+          this.followDiff();
           await openCommitFileDiff(repo.root, msg.commitOid, msg.parentOid, msg.change);
+          await diffOpened();
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });
@@ -334,7 +337,9 @@ export class GitLogController implements vscode.Disposable {
           return;
         }
         try {
+          this.followDiff();
           await openLocalFileDiff(repo.root, msg.commitOid, msg.change);
+          await diffOpened();
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });
@@ -622,7 +627,12 @@ export class GitLogController implements vscode.Disposable {
     }
   }
 
+  private followDiff(): void {
+    setFileStepper((direction) => this.post({ type: 'stepFile', direction }));
+  }
+
   public dispose(): void {
+    setFileStepper(null);
     this.watcher?.dispose();
     this.watcher = null;
     while (this.disposables.length > 0) {

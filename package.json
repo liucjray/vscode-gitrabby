@@ -42,6 +42,18 @@
       {
         "command": "gitrabby.jumpToSource",
         "title": "GitRabby: Jump to Source"
+      },
+      {
+        "command": "gitrabby.nextChange",
+        "title": "GitRabby: Next Difference or File"
+      },
+      {
+        "command": "gitrabby.previousChange",
+        "title": "GitRabby: Previous Difference or File"
+      },
+      {
+        "command": "gitrabby.closeDiff",
+        "title": "GitRabby: Close Diff"
       }
     ],
     "keybindings": [
@@ -54,6 +66,21 @@
         "command": "gitrabby.jumpToSource",
         "key": "f4",
         "when": "resourceScheme == gitrabby-readonly"
+      },
+      {
+        "command": "gitrabby.nextChange",
+        "key": "f7",
+        "when": "gitrabby.diffActive && editorTextFocus"
+      },
+      {
+        "command": "gitrabby.previousChange",
+        "key": "shift+f7",
+        "when": "gitrabby.diffActive && editorTextFocus"
+      },
+      {
+        "command": "gitrabby.closeDiff",
+        "key": "escape",
+        "when": "gitrabby.diffActive && editorTextFocus && !findWidgetVisible && !suggestWidgetVisible && !parameterHintsVisible && !renameInputVisible && !editorHoverVisible && !editorHasSelection && !editorHasMultipleSelections && !inSnippetMode"
       }
     ],
     "viewsContainers": {

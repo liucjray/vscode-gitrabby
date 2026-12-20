@@ -467,16 +467,16 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     }
 
     .pane-center {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 300px;
       background: var(--bg);
     }
 
+    /* Shares the space with the commit list equally until the splitter is dragged. */
     .pane-right {
-      width: 340px;
+      flex: 1 1 0;
       min-width: 220px;
       background: var(--bg-sidebar);
-      flex-shrink: 0;
     }
 
     .splitter {
@@ -3321,7 +3321,12 @@ ${commitStyles}  </style>
           // Grow as far as the panel allows while the commit list keeps its 300px minimum.
           const otherPane = side === 'left' ? el.rightPane : el.leftPane;
           const minWidth = side === 'left' ? 150 : 220;
-          const maxWidth = targetPane.parentElement.clientWidth - otherPane.getBoundingClientRect().width -
+          const minOtherWidth = 220;
+          // An undragged right pane is still flexible, so it only needs its minimum.
+          const otherWidth = side === 'left' && !otherPane.style.flex
+            ? minOtherWidth
+            : otherPane.getBoundingClientRect().width;
+          const maxWidth = targetPane.parentElement.clientWidth - otherWidth -
             el.splitterLeft.offsetWidth - el.splitterRight.offsetWidth - 300;
           splitter.classList.add('dragging');
 
@@ -3329,6 +3334,7 @@ ${commitStyles}  </style>
             const delta = moveEvt.clientX - startX;
             const nextWidth = side === 'left' ? startWidth + delta : startWidth - delta;
             const clamped = Math.max(minWidth, Math.min(maxWidth, nextWidth));
+            if (side === 'right') targetPane.style.flex = '0 0 auto';
             targetPane.style.width = clamped + 'px';
           }
 
@@ -3471,6 +3477,17 @@ ${commitStyles}  </style>
               closeResetModal();
             }
             break;
+          case 'stepFile': {
+            const order = Array.from(el.filesList.querySelectorAll('.file-row'))
+              .map((row) => Number.parseInt(row.getAttribute('data-file-index'), 10));
+            // Past either end, wrap around to the other one.
+            const next = order[(order.indexOf(state.selectedFileIndex) + msg.direction + order.length) % order.length];
+            if (next !== undefined) {
+              selectFileByIndex(next);
+              openFileDiffByIndex(next);
+            }
+            break;
+          }
           case 'localCompareLoaded':
             if (msg.repoId === state.activeRepoId && msg.oid === state.localCompareOid) {
               state.details = null;
