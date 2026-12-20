@@ -7,6 +7,7 @@ import { after, describe, it } from 'node:test';
 import {
   abortRebase,
   abortRevert,
+  createTag,
   dropCommits,
   getOperationState,
   getRebaseState,
@@ -19,6 +20,7 @@ import {
   revertCommits,
   squashCommits,
 } from '../git/writeService';
+import { loadLocalChanges } from '../git/diffService';
 
 const tempDirs: string[] = [];
 
@@ -51,6 +53,38 @@ after(() => {
 });
 
 describe('git writeService', () => {
+  it('lists staged and unstaged differences between a commit and the working tree', async () => {
+    const repo = createTempRepo();
+    const c1 = commitFile(repo, 'a.txt', 'v1\n', 'Initial commit');
+    commitFile(repo, 'b.txt', 'new\n', 'Add b');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'local\n', 'utf8');
+    fs.writeFileSync(path.join(repo, 'untracked.txt'), 'x\n', 'utf8');
+
+    const changes = await loadLocalChanges(repo, c1);
+    assert.deepEqual(
+      changes.map((c) => [c.status, c.displayPath]),
+      [['M', 'a.txt'], ['A', 'b.txt']],
+    );
+  });
+
+  it('creates a lightweight tag on the chosen commit without overwriting or accepting bad names', async () => {
+    const repo = createTempRepo();
+    const c1 = commitFile(repo, 'app.txt', 'v1\n', 'Initial commit');
+    const c2 = commitFile(repo, 'app.txt', 'v2\n', 'Second commit');
+
+    await createTag(repo, 'v1.0.0', c1);
+    assert.equal(git(repo, ['rev-parse', 'v1.0.0']), c1);
+    assert.equal(git(repo, ['cat-file', '-t', 'v1.0.0']), 'commit');
+
+    await assert.rejects(createTag(repo, 'v1.0.0', c2), /already exists/);
+    assert.equal(git(repo, ['rev-parse', 'v1.0.0']), c1);
+
+    for (const bad of ['', '-d', 'has space', 'a..b']) {
+      await assert.rejects(createTag(repo, bad, c2), /not a valid tag name/);
+    }
+    assert.equal(git(repo, ['tag']), 'v1.0.0');
+  });
+
   it('supports reset --soft, --mixed, and --hard with accurate HEAD, index, and working tree state', async () => {
     const repo = createTempRepo();
     const c1 = commitFile(repo, 'app.txt', 'v1\n', 'Initial commit');

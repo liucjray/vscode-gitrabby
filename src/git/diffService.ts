@@ -102,6 +102,28 @@ export async function loadChanges(
   return parseDiffTreeRaw(raw);
 }
 
+/**
+ * Tracked files that differ between a commit and the working tree (staged and
+ * unstaged). Untracked files are not included.
+ */
+export async function loadLocalChanges(repoRoot: string, commitOid: string): Promise<FileChange[]> {
+  const raw = await runGit(repoRoot, [
+    'diff',
+    '--raw',
+    '-z',
+    '--no-abbrev',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--ignore-submodules=none',
+    '-M',
+    '-l1000',
+    commitOid,
+    '--',
+  ]);
+
+  return parseDiffTreeRaw(raw);
+}
+
 export interface MultiCommitDiffResult {
   baseOid: string;
   targetOid: string;

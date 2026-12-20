@@ -170,6 +170,20 @@ export async function resetBranch(
   await runWriteGit(repoRoot, ['reset', `--${mode}`, targetOid]);
 }
 
+/** Creates a lightweight tag on the given commit. Existing tags are never overwritten. */
+export async function createTag(repoRoot: string, name: string, targetOid: string): Promise<void> {
+  const invalid = () => new GitError(`'${name}' is not a valid tag name.`);
+  if (!name || name.startsWith('-')) {
+    throw invalid();
+  }
+  try {
+    await runGitText(repoRoot, ['check-ref-format', `refs/tags/${name}`]);
+  } catch {
+    throw invalid();
+  }
+  await runWriteGit(repoRoot, ['tag', '--no-sign', name, targetOid]);
+}
+
 interface LinearRebaseRangeResult {
   valid: boolean;
   error?: string;

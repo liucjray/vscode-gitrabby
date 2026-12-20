@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
-import { loadChanges, loadCommitDetails, loadMultiCommitChanges } from '../git/diffService';
+import { loadChanges, loadCommitDetails, loadMultiCommitChanges, loadLocalChanges } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
 import { DEFAULT_HISTORY_LIMIT, loadAuthors, loadCommits, loadRefs } from '../git/logParser';
 import { RepoWatcher } from '../git/repoWatcher';
 import { LogFilter, RepoInfo } from '../git/types';
-import { openCommitFileDiff, openWorkingTreeFile } from '../providers/gitReadonlyProvider';
+import { openCommitFileDiff, openLocalFileDiff, openWorkingTreeFile } from '../providers/gitReadonlyProvider';
 import {
   abortRebase,
   abortRevert,
@@ -18,6 +18,7 @@ import {
   inspectRevertSelection,
   inspectSquashSelection,
   resetBranch,
+  createTag,
   revertCommits,
   squashCommits,
 } from '../git/writeService';
@@ -304,6 +305,35 @@ export class GitLogController implements vscode.Disposable {
         break;
       }
 
+      case 'compareWithLocal': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const changes = await loadLocalChanges(repo.root, msg.oid);
+          this.post({ type: 'localCompareLoaded', repoId: msg.repoId, oid: msg.oid, changes });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'openLocalDiff': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await openLocalFileDiff(repo.root, msg.commitOid, msg.change);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
       case 'openSourceFile': {
         const repo = this.repos.find((r) => r.id === msg.repoId);
         if (!repo) {
@@ -364,6 +394,29 @@ export class GitLogController implements vscode.Disposable {
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'createTag': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          await createTag(repo.root, msg.name, msg.targetOid);
+          this.post({
+            type: 'tagResult',
+            repoId: msg.repoId,
+            result: { status: 'ok', message: '' },
+          });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage(
+            `GitRabby: Created tag '${msg.name}' at ${msg.targetOid.slice(0, 7)}.`,
+          );
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'tagResult', repoId: msg.repoId, result: { status: 'error', message } });
         }
         break;
       }

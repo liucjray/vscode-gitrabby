@@ -103,6 +103,43 @@ export async function openCommitFileDiff(
   await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
 }
 
+export async function openLocalFileDiff(
+  repoRoot: string,
+  commitOid: string,
+  change: FileChange,
+): Promise<void> {
+  const leftPath = change.oldPath ?? change.newPath ?? change.displayPath;
+  const rightPath = change.newPath ?? change.oldPath ?? change.displayPath;
+
+  const leftUri = buildReadonlyUri({
+    repoRoot,
+    oid: change.oldOid,
+    mode: change.oldMode,
+    filePath: leftPath,
+    revision: commitOid,
+  });
+
+  // The right side is the real file so it stays editable. Deleted files and
+  // submodules have no file to open, so they use the read-only document.
+  const target = resolveChangeToWorkingTree(repoRoot, change);
+  const rightUri =
+    target && change.status !== 'D' && change.newMode !== '160000'
+      ? vscode.Uri.file(target.absPath)
+      : buildReadonlyUri({
+          repoRoot,
+          oid: change.newOid,
+          mode: change.newMode,
+          filePath: rightPath,
+        });
+
+  await vscode.commands.executeCommand(
+    'vscode.diff',
+    leftUri,
+    rightUri,
+    `${rightPath} (${commitOid.slice(0, 7)} ↔ Local)`,
+  );
+}
+
 export async function openWorkingTreeFile(repoRoot: string, relPath: string): Promise<void> {
   const target = resolveChangeToWorkingTree(repoRoot, {
     newPath: relPath,

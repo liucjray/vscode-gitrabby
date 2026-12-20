@@ -1182,6 +1182,17 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       font-size: 12px;
     }
 
+    .modal-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--input-fg);
+      font-size: 12px;
+    }
+
     .revert-commit-list {
       margin: 0;
       padding-left: 18px;
@@ -1332,12 +1343,16 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
   </div>
 
   <div id="commitContextMenu" class="context-menu" role="menu">
+    <button id="ctxCompareLocalBtn" class="context-menu-item" type="button" role="menuitem">Compare with Local</button>
+    <div class="context-menu-sep"></div>
     <button id="ctxResetBtn" class="context-menu-item" type="button" role="menuitem">Reset Current Branch to Here...</button>
     <button id="ctxSquashBtn" class="context-menu-item" type="button" role="menuitem">Squash Commits...</button>
     <button id="ctxRevertBtn" class="context-menu-item" type="button" role="menuitem">Revert Commit...</button>
     <button id="ctxDropBtn" class="context-menu-item" type="button" role="menuitem">Drop Commit...</button>
     <div class="context-menu-sep"></div>
     <button id="ctxCopyHashBtn" class="context-menu-item" type="button" role="menuitem">Copy Revision Number</button>
+    <div class="context-menu-sep"></div>
+    <button id="ctxTagBtn" class="context-menu-item" type="button" role="menuitem">New Tag...</button>
   </div>
 
   <div id="fileContextMenu" class="context-menu" role="menu">
@@ -1345,6 +1360,26 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       <span>Jump to Source</span><span style="opacity:0.65;margin-left:16px;">F4</span>
     </button>
     <button id="ctxFileDiffBtn" class="context-menu-item" type="button" role="menuitem">Show Diff</button>
+  </div>
+
+  <div id="tagModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="tagModalTitle">New Tag</span>
+      </div>
+      <div class="modal-body">
+        <div id="tagSummary" class="modal-summary"></div>
+        <label class="modal-field">
+          <span class="modal-field-label">Tag name</span>
+          <input id="tagNameInput" class="modal-input" type="text" spellcheck="false" autocomplete="off" />
+        </label>
+        <div id="tagError" class="modal-error"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="tagCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="tagConfirmBtn" class="btn btn-primary" type="button">Create</button>
+      </div>
+    </div>
   </div>
 
   <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
@@ -1497,12 +1532,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         rebaseInProgress: false,
         revertInProgress: false,
         resetInspection: null,
+        tagTargetOid: null,
         squashInspection: null,
         revertInspection: null,
         dropInspection: null,
         filter: { search: '', regex: false, matchCase: false, since: '', sinceLabel: 'All', refs: [], author: '' },
         details: null,
         multiDetails: null,
+        localCompareOid: null,
         changes: [],
         activeParentOid: undefined,
         filesViewMode: 'tree',
@@ -1548,6 +1585,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         abortRevertBtn: document.getElementById('abortRevertBtn'),
         commitContextMenu: document.getElementById('commitContextMenu'),
         ctxResetBtn: document.getElementById('ctxResetBtn'),
+        ctxTagBtn: document.getElementById('ctxTagBtn'),
+        ctxCompareLocalBtn: document.getElementById('ctxCompareLocalBtn'),
+        tagModal: document.getElementById('tagModal'),
+        tagSummary: document.getElementById('tagSummary'),
+        tagNameInput: document.getElementById('tagNameInput'),
+        tagError: document.getElementById('tagError'),
+        tagCancelBtn: document.getElementById('tagCancelBtn'),
+        tagConfirmBtn: document.getElementById('tagConfirmBtn'),
         ctxSquashBtn: document.getElementById('ctxSquashBtn'),
         ctxRevertBtn: document.getElementById('ctxRevertBtn'),
         ctxDropBtn: document.getElementById('ctxDropBtn'),
@@ -2072,6 +2117,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         state.selectedOids = selectedOids;
         state.selectedCommitIndex = primaryIndex;
         state.activeParentOid = parentOid;
+        state.localCompareOid = null;
         const primaryCommit = primaryIndex >= 0 && primaryIndex < state.commits.length
           ? state.commits[primaryIndex]
           : null;
@@ -2157,6 +2203,11 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         } else {
           selectCommitByIndex(index);
         }
+      }
+
+      function requestLocalCompare(oid) {
+        state.localCompareOid = oid;
+        vscode.postMessage({ type: 'compareWithLocal', repoId: state.activeRepoId, oid: oid });
       }
 
       function renderDetails() {
@@ -2583,6 +2634,8 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       function showContextMenu(x, y) {
         const count = state.selectedOids.length;
         el.ctxResetBtn.disabled = count !== 1;
+        el.ctxTagBtn.disabled = count !== 1;
+        el.ctxCompareLocalBtn.disabled = count !== 1;
         el.ctxSquashBtn.disabled = count < 2;
         el.ctxSquashBtn.textContent = count >= 2 ? 'Squash ' + count + ' Commits...' : 'Squash Commits...';
         el.ctxRevertBtn.disabled = count < 1;
@@ -2597,6 +2650,33 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         const top = Math.min(y, Math.max(4, window.innerHeight - menuRect.height - 4));
         el.commitContextMenu.style.left = left + 'px';
         el.commitContextMenu.style.top = top + 'px';
+      }
+
+      function closeTagModal() {
+        el.tagModal.classList.remove('visible');
+        state.tagTargetOid = null;
+      }
+
+      function openTagModal(oid) {
+        state.tagTargetOid = oid;
+        el.tagSummary.innerHTML = 'New tag on <code>' + escapeHtml(oid.slice(0, 7)) + '</code>';
+        el.tagNameInput.value = '';
+        el.tagError.classList.remove('visible');
+        el.tagConfirmBtn.disabled = true;
+        el.tagModal.classList.add('visible');
+        el.tagNameInput.focus();
+      }
+
+      function submitTag() {
+        const name = el.tagNameInput.value.trim();
+        if (!state.activeRepoId || !state.tagTargetOid || !name || el.tagConfirmBtn.disabled) return;
+        el.tagConfirmBtn.disabled = true;
+        vscode.postMessage({
+          type: 'createTag',
+          repoId: state.activeRepoId,
+          targetOid: state.tagTargetOid,
+          name: name
+        });
       }
 
       function closeResetModal() {
@@ -2785,6 +2865,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
           hideContextMenu();
+          closeTagModal();
           closeResetModal();
           closeSquashModal();
           closeRevertModal();
@@ -2794,6 +2875,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
         if (event.key === 'F4' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
           const tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
           const modalOpen =
+            el.tagModal.classList.contains('visible') ||
             el.resetModal.classList.contains('visible') ||
             el.squashModal.classList.contains('visible') ||
             el.revertModal.classList.contains('visible') ||
@@ -2813,6 +2895,33 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             repoId: state.activeRepoId,
             targetOid: state.selectedOids[0]
           });
+        }
+      });
+
+      el.ctxTagBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length === 1) {
+          openTagModal(state.selectedOids[0]);
+        }
+      });
+
+      el.tagCancelBtn.addEventListener('click', closeTagModal);
+      el.tagConfirmBtn.addEventListener('click', submitTag);
+      el.tagNameInput.addEventListener('input', () => {
+        el.tagError.classList.remove('visible');
+        el.tagConfirmBtn.disabled = !el.tagNameInput.value.trim();
+      });
+      el.tagNameInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          submitTag();
+        }
+      });
+
+      el.ctxCompareLocalBtn.addEventListener('click', () => {
+        hideContextMenu();
+        if (state.activeRepoId && state.selectedOids.length === 1) {
+          requestLocalCompare(state.selectedOids[0]);
         }
       });
 
@@ -2998,7 +3107,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       function openFileDiffByIndex(index) {
         const change = state.changes[index];
         if (!change || !state.activeRepoId) return;
-        if (state.multiDetails) {
+        if (state.localCompareOid) {
+          vscode.postMessage({
+            type: 'openLocalDiff',
+            repoId: state.activeRepoId,
+            commitOid: state.localCompareOid,
+            change
+          });
+        } else if (state.multiDetails) {
           vscode.postMessage({
             type: 'openDiff',
             repoId: state.activeRepoId,
@@ -3064,7 +3180,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           return;
         }
         const fileRow = event.target.closest('.file-row');
-        if (fileRow && state.activeRepoId && (state.details || state.multiDetails)) {
+        if (fileRow && state.activeRepoId && (state.details || state.multiDetails || state.localCompareOid)) {
           const idx = Number.parseInt(fileRow.getAttribute('data-file-index') || '-1', 10);
           if (idx >= 0) {
             el.filesList.focus();
@@ -3196,7 +3312,12 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
                 const existingIdx = state.selectedOid
                   ? state.commits.findIndex((c) => c.oid === state.selectedOid)
                   : -1;
+                const compareOid = state.localCompareOid;
                 selectCommitByIndex(existingIdx >= 0 ? existingIdx : 0);
+                // Keep the local comparison open across refreshes.
+                if (compareOid && compareOid === state.selectedOid) {
+                  requestLocalCompare(compareOid);
+                }
               } else {
                 state.selectedOid = null;
                 state.selectedOids = [];
@@ -3210,7 +3331,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
             }
             break;
           case 'commitDetailsLoaded':
-            if (msg.repoId === state.activeRepoId && msg.details.oid === state.selectedOid && state.selectedOids.length <= 1) {
+            if (msg.repoId === state.activeRepoId && msg.details.oid === state.selectedOid && state.selectedOids.length <= 1 && !state.localCompareOid) {
               state.multiDetails = null;
               state.details = msg.details;
               state.changes = msg.changes || [];
@@ -3249,6 +3370,30 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           case 'resetCompleted':
             if (msg.repoId === state.activeRepoId) {
               closeResetModal();
+            }
+            break;
+          case 'localCompareLoaded':
+            if (msg.repoId === state.activeRepoId && msg.oid === state.localCompareOid) {
+              state.details = null;
+              state.multiDetails = null;
+              state.changes = msg.changes || [];
+              state.selectedFileIndex = -1;
+              el.parentCompareWrap.style.display = 'none';
+              el.detailsHeader.innerHTML =
+                '<div class="details-subject">Compare with Local</div>' +
+                '<div class="details-oneline">Comparing <code>' + escapeHtml(msg.oid.slice(0, 7)) + '</code> &harr; working tree</div>';
+              renderChangedFiles();
+            }
+            break;
+          case 'tagResult':
+            if (msg.repoId === state.activeRepoId && msg.result) {
+              if (msg.result.status === 'ok') {
+                closeTagModal();
+              } else {
+                el.tagError.textContent = msg.result.message || 'Failed to create tag.';
+                el.tagError.classList.add('visible');
+                el.tagConfirmBtn.disabled = false;
+              }
             }
             break;
           case 'squashInspected':
