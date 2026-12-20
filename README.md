@@ -12,18 +12,18 @@ If another keymap extension (such as JetBrains Keybindings) also binds `F7`, ove
 
 ## Quick Install
 
-Install the latest `.vsix` from [GitHub Releases](https://github.com/liucjray/vscode-gitrabby/releases/latest) (no Node.js required):
+Install the latest `.vsix` from [GitHub Releases](https://github.com/liucjray/vscode-rabby-git/releases/latest) (no Node.js required):
 
 ```bash
-curl -fsSL -o gitrabby.vsix https://github.com/liucjray/vscode-gitrabby/releases/latest/download/gitrabby.vsix
+curl -fsSL -o gitrabby.vsix https://github.com/liucjray/vscode-rabby-git/releases/latest/download/gitrabby.vsix
 code --install-extension gitrabby.vsix --force
 ```
 
 ## Build & Install from Source
 
 ```bash
-git clone https://github.com/liucjray/vscode-gitrabby.git
-cd vscode-gitrabby && npm ci && npm run package
+git clone https://github.com/liucjray/vscode-rabby-git.git
+cd vscode-rabby-git && npm ci && npm run package
 code --install-extension gitrabby-*.vsix --force
 ```
 

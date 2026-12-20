@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/liucjray/vscode-gitrabby.git"
+    "url": "https://github.com/liucjray/vscode-rabby-git.git"
   },
   "engines": {
     "vscode": "^1.85.0"
