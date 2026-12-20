@@ -1,3 +1,5 @@
+import { commitBody, commitScript, commitStyles } from './commitHtml';
+
 export function createNonce(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let nonce = '';
@@ -825,6 +827,14 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     .status-R, .status-C { color: #b388ff; }
     .status-T, .status-U { color: #c586c0; }
 
+    /* File names take the colour of their change status (PhpStorm style). */
+    .file-status.status-A ~ .file-name { color: #629755; }
+    .file-status.status-M ~ .file-name { color: #589df6; }
+    .file-status.status-D ~ .file-name { color: #8c8c8c; }
+    .file-status.status-R ~ .file-name, .file-status.status-C ~ .file-name { color: #b388ff; }
+    .file-status.status-T ~ .file-name, .file-status.status-U ~ .file-name { color: #c586c0; }
+    .file-row.selected .file-status ~ .file-name { color: inherit; }
+
     .file-name {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1202,9 +1212,77 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       max-height: 110px;
       overflow-y: auto;
     }
-  </style>
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 34px;
+      padding: 0 8px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .view-tab {
+      height: 29px;
+      min-width: 88px;
+      margin-bottom: -1px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 4px 4px 0 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font: inherit;
+      font-size: 12.5px;
+      padding: 0 16px;
+      cursor: pointer;
+    }
+
+    .view-tab:hover {
+      color: var(--fg);
+      background: var(--bg-hover);
+    }
+
+    .view-tab.active {
+      color: var(--fg);
+      font-weight: 600;
+      background: var(--bg);
+      border-color: var(--border);
+      box-shadow: inset 0 2px 0 var(--focus-border);
+    }
+
+    /* Both pages stay laid out so scroll positions and inputs survive switching. */
+    .view-pages {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .view-page {
+      position: absolute;
+      inset: 0;
+      visibility: hidden;
+    }
+
+    .view-page.active {
+      visibility: visible;
+    }
+${commitStyles}  </style>
 </head>
-<body>
+<body data-tab="log">
+  <div class="view-tabs" role="tablist">
+    <button id="tabLogBtn" class="view-tab active" type="button" role="tab">Log</button>
+    <button id="tabCommitBtn" class="view-tab" type="button" role="tab">Commit <span id="commitCount"></span></button>
+  </div>
+  <div class="view-pages">
+  <div id="commitTab" class="view-page">${commitBody}</div>
+  <div id="logTab" class="view-page active">
   <div class="app">
     <div id="errorBanner" class="error-banner" role="alert">
       <span id="errorText"></span>
@@ -1497,11 +1575,25 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
     </div>
   </div>
 
+  </div>
+  </div>
+
   <script nonce="${nonce}">
     (function () {
       const vscode = typeof acquireVsCodeApi === 'function'
         ? acquireVsCodeApi()
         : { postMessage: function () {} };
+
+      function showTab(name) {
+        document.body.dataset.tab = name;
+        for (const tab of ['log', 'commit']) {
+          const title = tab === 'log' ? 'Log' : 'Commit';
+          document.getElementById(tab + 'Tab').classList.toggle('active', tab === name);
+          document.getElementById('tab' + title + 'Btn').classList.toggle('active', tab === name);
+        }
+      }
+      document.getElementById('tabLogBtn').addEventListener('click', () => showTab('log'));
+      document.getElementById('tabCommitBtn').addEventListener('click', () => showTab('commit'));
 
       const LANE_COLORS = [
         '#4ea1ff', '#4ec9b0', '#e5c07b', '#c678dd',
@@ -2554,6 +2646,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       });
 
       document.addEventListener('keydown', (event) => {
+        if (document.body.dataset.tab !== 'log') return;
         if (event.key === 'Escape') {
           closeDropdowns();
         }
@@ -2863,6 +2956,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       });
 
       document.addEventListener('keydown', (event) => {
+        if (document.body.dataset.tab !== 'log') return;
         if (event.key === 'Escape') {
           hideContextMenu();
           closeTagModal();
@@ -3224,12 +3318,17 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
           startEvt.preventDefault();
           const startX = startEvt.clientX;
           const startWidth = targetPane.getBoundingClientRect().width;
+          // Grow as far as the panel allows while the commit list keeps its 300px minimum.
+          const otherPane = side === 'left' ? el.rightPane : el.leftPane;
+          const minWidth = side === 'left' ? 150 : 220;
+          const maxWidth = targetPane.parentElement.clientWidth - otherPane.getBoundingClientRect().width -
+            el.splitterLeft.offsetWidth - el.splitterRight.offsetWidth - 300;
           splitter.classList.add('dragging');
 
           function onMove(moveEvt) {
             const delta = moveEvt.clientX - startX;
             const nextWidth = side === 'left' ? startWidth + delta : startWidth - delta;
-            const clamped = Math.max(150, Math.min(600, nextWidth));
+            const clamped = Math.max(minWidth, Math.min(maxWidth, nextWidth));
             targetPane.style.width = clamped + 'px';
           }
 
@@ -3277,7 +3376,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       // Message handler from Extension Host
       window.addEventListener('message', (event) => {
         const msg = event.data;
-        if (!msg || typeof msg.type !== 'string') return;
+        if (!msg || msg.scope === 'commit' || typeof msg.type !== 'string') return;
 
         switch (msg.type) {
           case 'init':
@@ -3466,7 +3565,7 @@ export function renderWebviewHtml(cspSource: string, nonce: string): string {
       });
 
       vscode.postMessage({ type: 'ready' });
-    })();
+${commitScript}    })();
   </script>
 </body>
 </html>`;

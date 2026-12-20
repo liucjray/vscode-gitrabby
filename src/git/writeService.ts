@@ -88,7 +88,7 @@ export interface DropInspection {
   hasPushedCommits: boolean;
 }
 
-async function runWriteGit(
+export async function runWriteGit(
   cwd: string,
   args: string[],
   extraEnv: NodeJS.ProcessEnv = {},

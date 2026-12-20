@@ -1,5 +1,7 @@
 # GitRabby
 
+The GitRabby panel has two tabs: **Log**, and **Commit**, a PhpStorm-style commit view where you check files, open diffs, amend, roll back, and commit or commit and push.
+
 High-density Git Log, multi-lane commit graph, and side-by-side diff viewer for VS Code inspired by PhpStorm's Git tool window.
 
 ## Quick Install

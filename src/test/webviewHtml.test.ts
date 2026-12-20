@@ -34,6 +34,11 @@ describe('webviewHtml', () => {
 
     const match = html.match(new RegExp(`<script nonce="${nonce}">([\\s\\S]*?)</script>`));
     assert.ok(match, 'Expected embedded script block with matching nonce');
+    // The Commit tab is embedded in the same page, and ids must stay unique.
+    assert.ok(html.includes('id="commitTab"'));
+    assert.ok(html.includes('id="c-commitBtn"'));
+    const ids = Array.from(html.split('<script')[0].matchAll(/ id="([^"]+)"/g), (m) => m[1]);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
     // Verify embedded JS parses with zero syntax errors
     new vm.Script(match[1]);
   });

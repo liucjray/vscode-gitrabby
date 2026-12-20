@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { CommitSession } from './commitController';
 import { loadChanges, loadCommitDetails, loadMultiCommitChanges, loadLocalChanges } from '../git/diffService';
 import { discoverRepos } from '../git/gitRunner';
 import { computeGraphLayout } from '../git/graphLayout';
@@ -26,6 +27,7 @@ import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
 import { createNonce, renderWebviewHtml } from './webviewHtml';
 
 export class GitLogController implements vscode.Disposable {
+  private commitSession: CommitSession | null = null;
   private readonly disposables: vscode.Disposable[] = [];
   private repos: RepoInfo[] = [];
   private activeRepoId: string | null = null;
@@ -46,9 +48,14 @@ export class GitLogController implements vscode.Disposable {
     const nonce = createNonce();
     webview.html = renderWebviewHtml(webview.cspSource, nonce);
 
-    const sub = webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
-      void this.handleMessage(msg);
+    const sub = webview.onDidReceiveMessage((msg: WebviewToHostMessage & { scope?: string }) => {
+      // Messages from the Commit tab are handled by its own session.
+      if (msg.scope !== 'commit') {
+        void this.handleMessage(msg);
+      }
     });
+    this.commitSession = new CommitSession(webview);
+    this.disposables.push(this.commitSession);
     const cfgSub = vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration('gitrabby.autoRefresh') ||
@@ -62,6 +69,7 @@ export class GitLogController implements vscode.Disposable {
 
   public setVisible(visible: boolean): void {
     this.isVisible = visible;
+    this.commitSession?.setVisible(visible);
     if (visible && this.pendingRefresh) {
       this.pendingRefresh = false;
       void this.refreshFromWatcher();
