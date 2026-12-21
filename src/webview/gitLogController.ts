@@ -80,6 +80,22 @@ export class GitLogController implements vscode.Disposable {
   private refreshInFlight = false;
   private refreshQueued = false;
 
+  private pendingDiff: Promise<void> = Promise.resolve();
+
+  /** Runs diff openings one after another and reports failures in the webview. */
+  private runDiff(task: () => Promise<void>): Promise<void> {
+    const run = async (): Promise<void> => {
+      try {
+        await task();
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.post({ type: 'error', message });
+      }
+    };
+    this.pendingDiff = this.pendingDiff.then(run);
+    return this.pendingDiff;
+  }
+
   public async revealCommit(oid: string, repoRoot: string): Promise<void> {
     const target = this.repos.find((r) => path.resolve(r.root) === path.resolve(repoRoot));
     const reload = !!target && target.id !== this.activeRepoId;
@@ -360,14 +376,11 @@ export class GitLogController implements vscode.Disposable {
         if (!repo) {
           return;
         }
-        try {
+        await this.runDiff(async () => {
           this.followDiff();
           await openCommitFileDiff(repo.root, msg.commitOid, msg.parentOid, msg.change);
           await diffOpened();
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : String(err);
-          this.post({ type: 'error', message });
-        }
+        });
         break;
       }
 
@@ -391,14 +404,11 @@ export class GitLogController implements vscode.Disposable {
         if (!repo) {
           return;
         }
-        try {
+        await this.runDiff(async () => {
           this.followDiff();
           await openLocalFileDiff(repo.root, msg.commitOid, msg.change);
           await diffOpened();
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : String(err);
-          this.post({ type: 'error', message });
-        }
+        });
         break;
       }
 
@@ -408,6 +418,8 @@ export class GitLogController implements vscode.Disposable {
           return;
         }
         try {
+          // A double-click opens the diff first; wait so the source file ends up on top.
+          await this.pendingDiff;
           const relPath = msg.change.newPath || msg.change.oldPath || msg.change.displayPath;
           await openWorkingTreeFile(repo.root, relPath);
         } catch (err: unknown) {

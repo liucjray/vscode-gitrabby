@@ -108,13 +108,15 @@ function targetEditor(uri?: unknown): vscode.TextEditor | undefined {
 }
 
 /** A side of a commit diff: blame the file as it was at that commit. */
-async function annotateRevision(editor: vscode.TextEditor): Promise<void> {
+async function annotateRevision(editor: vscode.TextEditor, quiet = false): Promise<void> {
   const query = new URLSearchParams(editor.document.uri.query);
   const repoRoot = query.get('repo');
   const revision = query.get('rev');
   const relPath = query.get('path');
   if (!repoRoot || !revision || !relPath || /^0+$/.test(query.get('oid') ?? '0')) {
-    void vscode.window.showInformationMessage('GitRabby: there is no file version to annotate on this side.');
+    if (!quiet) {
+      void vscode.window.showInformationMessage('GitRabby: there is no file version to annotate on this side.');
+    }
     return;
   }
   try {
@@ -125,9 +127,38 @@ async function annotateRevision(editor: vscode.TextEditor): Promise<void> {
   }
 }
 
-async function annotate(editor: vscode.TextEditor | undefined): Promise<void> {
+/** The other visible side when `editor` is one half of a diff. */
+function otherDiffSide(editor: vscode.TextEditor): vscode.TextEditor | undefined {
+  const key = editor.document.uri.toString();
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const input = tab.input;
+      if (!(input instanceof vscode.TabInputTextDiff)) {
+        continue;
+      }
+      const sides = [input.original.toString(), input.modified.toString()];
+      if (!sides.includes(key)) {
+        continue;
+      }
+      const otherKey = sides[0] === key ? sides[1] : sides[0];
+      return vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === otherKey);
+    }
+  }
+  return undefined;
+}
+
+/** Annotates the editor and, in a diff, its other side too so both can be compared. */
+async function annotateWithPartner(editor: vscode.TextEditor | undefined): Promise<void> {
+  await annotate(editor);
+  const partner = editor && otherDiffSide(editor);
+  if (partner && !decorated.has(partner)) {
+    await annotate(partner, true);
+  }
+}
+
+async function annotate(editor: vscode.TextEditor | undefined, quiet = false): Promise<void> {
   if (editor?.document.uri.scheme === GIT_READONLY_SCHEME) {
-    await annotateRevision(editor);
+    await annotateRevision(editor, quiet);
     return;
   }
   if (!editor || editor.document.uri.scheme !== 'file') {
@@ -180,11 +211,15 @@ async function showCommit(oidArg?: unknown, rootArg?: unknown): Promise<void> {
 export function registerBlame(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(SHOW_COMMAND, showCommit),
-    vscode.commands.registerCommand('gitrabby.annotateBlame', (uri?: unknown) => annotate(targetEditor(uri))),
+    vscode.commands.registerCommand('gitrabby.annotateBlame', (uri?: unknown) => annotateWithPartner(targetEditor(uri))),
     vscode.commands.registerCommand('gitrabby.closeBlame', (uri?: unknown) => {
       const editor = targetEditor(uri);
       if (editor) {
         clear(editor.document.uri.toString());
+        const partner = otherDiffSide(editor);
+        if (partner) {
+          clear(partner.document.uri.toString());
+        }
         updateContext();
       }
     }),

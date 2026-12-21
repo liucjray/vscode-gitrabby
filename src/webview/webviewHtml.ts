@@ -2446,7 +2446,7 @@ ${commitStyles}  </style>
             ? entry.name + '  ←  ' + entry.change.oldPath
             : entry.name;
           const selCls = entry.index === state.selectedFileIndex ? ' selected' : '';
-          html += '<div class="file-row' + selCls + '" data-file-index="' + entry.index + '" style="padding-left:' + pad + 'px" title="' + escapeHtml(entry.change.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
+          html += '<div class="file-row' + selCls + '" data-file-index="' + entry.index + '" style="padding-left:' + pad + 'px" title="' + escapeHtml(entry.change.displayPath) + ' (Click: Diff, Double-click or F4: Jump to Source)">' +
             '<span class="file-status status-' + escapeHtml(entry.change.status) + '">' + escapeHtml(entry.change.status) + '</span>' +
             '<span class="file-name">' + escapeHtml(label) + '</span>' +
             (entry.change.identical ? '<span class="file-identical-tag">(identical)</span>' : '') +
@@ -2473,7 +2473,7 @@ ${commitStyles}  </style>
             const dir = parts.join('/');
             const label = c.status === 'R' && c.oldPath ? fileName + ' ← ' + c.oldPath : fileName;
             const selCls = idx === state.selectedFileIndex ? ' selected' : '';
-            return '<div class="file-row' + selCls + '" data-file-index="' + idx + '" title="' + escapeHtml(c.displayPath) + ' (Click: Diff, F4: Jump to Source)">' +
+            return '<div class="file-row' + selCls + '" data-file-index="' + idx + '" title="' + escapeHtml(c.displayPath) + ' (Click: Diff, Double-click or F4: Jump to Source)">' +
               '<span class="file-status status-' + escapeHtml(c.status) + '">' + escapeHtml(c.status) + '</span>' +
               '<span class="file-name">' + escapeHtml(label) + '</span>' +
               (c.identical ? '<span class="file-identical-tag">(identical)</span>' : '') +
@@ -3315,9 +3315,18 @@ ${commitStyles}  </style>
           if (idx >= 0) {
             el.filesList.focus();
             selectFileByIndex(idx);
-            openFileDiffByIndex(idx);
+            // The first click of a double-click already opened the diff.
+            if (event.detail < 2) openFileDiffByIndex(idx);
           }
         }
+      });
+
+      // Double-click jumps to the source file, same as F4.
+      el.filesList.addEventListener('dblclick', (event) => {
+        const fileRow = event.target.closest('.file-row');
+        if (!fileRow) return;
+        const idx = Number.parseInt(fileRow.getAttribute('data-file-index') || '-1', 10);
+        if (idx >= 0) openSourceFileByIndex(idx);
       });
 
       el.filesList.addEventListener('contextmenu', (event) => {
