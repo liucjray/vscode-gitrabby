@@ -1433,6 +1433,11 @@ ${commitStyles}  </style>
     <button id="ctxTagBtn" class="context-menu-item" type="button" role="menuitem">New Tag...</button>
   </div>
 
+  <div id="refContextMenu" class="context-menu" role="menu">
+    <button id="ctxRefCheckoutBtn" class="context-menu-item" type="button" role="menuitem">Checkout</button>
+    <button id="ctxRefRenameBtn" class="context-menu-item" type="button" role="menuitem">Rename...</button>
+  </div>
+
   <div id="fileContextMenu" class="context-menu" role="menu">
     <button id="ctxFileJumpBtn" class="context-menu-item" type="button" role="menuitem">
       <span>Jump to Source</span><span style="opacity:0.65;margin-left:16px;">F4</span>
@@ -1633,6 +1638,7 @@ ${commitStyles}  </style>
         multiDetails: null,
         localCompareOid: null,
         pendingRevealOid: null,
+        refMenuTarget: null,
         revealRetried: false,
         changes: [],
         activeParentOid: undefined,
@@ -1692,6 +1698,9 @@ ${commitStyles}  </style>
         ctxDropBtn: document.getElementById('ctxDropBtn'),
         ctxCopyHashBtn: document.getElementById('ctxCopyHashBtn'),
         fileContextMenu: document.getElementById('fileContextMenu'),
+        refContextMenu: document.getElementById('refContextMenu'),
+        ctxRefCheckoutBtn: document.getElementById('ctxRefCheckoutBtn'),
+        ctxRefRenameBtn: document.getElementById('ctxRefRenameBtn'),
         ctxFileJumpBtn: document.getElementById('ctxFileJumpBtn'),
         ctxFileDiffBtn: document.getElementById('ctxFileDiffBtn'),
         resetModal: document.getElementById('resetModal'),
@@ -2693,7 +2702,7 @@ ${commitStyles}  </style>
         if (!event.target.closest('.filter-dropdown-wrap')) {
           closeDropdowns();
         }
-        if (!event.target.closest('.commit-row, .file-row')) {
+        if (!event.target.closest('.commit-row, .file-row, .ref-row[data-ref]')) {
           hideContextMenu();
         }
       });
@@ -2758,7 +2767,43 @@ ${commitStyles}  </style>
         if (el.fileContextMenu) {
           el.fileContextMenu.classList.remove('visible');
         }
+        el.refContextMenu.classList.remove('visible');
       }
+
+      // Right-click on a branch or tag in the left tree.
+      el.refsTree.addEventListener('contextmenu', (event) => {
+        const row = event.target.closest('.ref-row[data-ref]');
+        const fullName = row ? row.getAttribute('data-ref') : '';
+        const ref = fullName && state.refsSnapshot
+          ? state.refsSnapshot.refs.find((r) => r.fullName === fullName)
+          : null;
+        if (!ref) return;
+        event.preventDefault();
+        hideContextMenu();
+        state.refMenuTarget = ref;
+        el.ctxRefCheckoutBtn.disabled = ref.isCurrent;
+        el.ctxRefRenameBtn.disabled = ref.kind !== 'local';
+        el.refContextMenu.classList.add('visible');
+        const menuRect = el.refContextMenu.getBoundingClientRect();
+        el.refContextMenu.style.left = Math.min(event.clientX, Math.max(4, window.innerWidth - menuRect.width - 4)) + 'px';
+        el.refContextMenu.style.top = Math.min(event.clientY, Math.max(4, window.innerHeight - menuRect.height - 4)) + 'px';
+      });
+
+      el.ctxRefCheckoutBtn.addEventListener('click', () => {
+        const ref = state.refMenuTarget;
+        hideContextMenu();
+        if (ref && state.activeRepoId) {
+          vscode.postMessage({ type: 'checkoutRef', repoId: state.activeRepoId, fullName: ref.fullName });
+        }
+      });
+
+      el.ctxRefRenameBtn.addEventListener('click', () => {
+        const ref = state.refMenuTarget;
+        hideContextMenu();
+        if (ref && state.activeRepoId) {
+          vscode.postMessage({ type: 'renameBranch', repoId: state.activeRepoId, fullName: ref.fullName });
+        }
+      });
 
       function showContextMenu(x, y) {
         const count = state.selectedOids.length;
@@ -2986,7 +3031,7 @@ ${commitStyles}  </style>
       });
 
       document.addEventListener('click', (event) => {
-        if (!el.commitContextMenu.contains(event.target) && !el.fileContextMenu.contains(event.target)) {
+        if (!el.commitContextMenu.contains(event.target) && !el.fileContextMenu.contains(event.target) && !el.refContextMenu.contains(event.target)) {
           hideContextMenu();
         }
       });
@@ -3440,6 +3485,12 @@ ${commitStyles}  </style>
               state.refsSnapshot = msg.snapshot;
               renderRefsTree();
               renderBranchDropdown();
+            }
+            break;
+          case 'branchRenamed':
+            if (msg.repoId === state.activeRepoId) {
+              state.filter.refs = (state.filter.refs || []).map((r) => (r === msg.oldFullName ? msg.newFullName : r));
+              updateFilterPills();
             }
             break;
           case 'authorsLoaded':

@@ -184,6 +184,62 @@ export async function createTag(repoRoot: string, name: string, targetOid: strin
   await runWriteGit(repoRoot, ['tag', '--no-sign', name, targetOid]);
 }
 
+/**
+ * Checks out a ref from the branch tree: a local branch, a remote branch (reusing or
+ * creating the local tracking branch) or a tag (detached HEAD).
+ */
+export async function checkoutRef(repoRoot: string, fullName: string): Promise<string> {
+  const local = /^refs\/heads\/(.+)$/.exec(fullName);
+  const remote = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(fullName);
+  const tag = /^refs\/tags\/(.+)$/.exec(fullName);
+  if (local && !local[1].startsWith('-')) {
+    await runWriteGit(repoRoot, ['switch', local[1]]);
+    return local[1];
+  }
+  if (remote && !remote[2].startsWith('-') && !remote[1].startsWith('-')) {
+    const [, remoteName, branch] = remote;
+    let exists = true;
+    try {
+      await runGitText(repoRoot, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
+    } catch {
+      exists = false;
+    }
+    if (exists) {
+      await runWriteGit(repoRoot, ['switch', branch]);
+    } else {
+      await runWriteGit(repoRoot, ['switch', '--track', `${remoteName}/${branch}`]);
+    }
+    return branch;
+  }
+  if (tag) {
+    await runWriteGit(repoRoot, ['switch', '--detach', fullName]);
+    return tag[1];
+  }
+  throw new GitError(`Cannot check out '${fullName}'.`);
+}
+
+/** Returns an error message when `name` cannot be a branch name, otherwise null. */
+export async function validateBranchName(repoRoot: string, name: string): Promise<string | null> {
+  if (!name || name.startsWith('-')) {
+    return `'${name}' is not a valid branch name.`;
+  }
+  try {
+    await runGitText(repoRoot, ['check-ref-format', '--branch', name]);
+  } catch {
+    return `'${name}' is not a valid branch name.`;
+  }
+  return null;
+}
+
+/** Renames a local branch. An existing branch is never overwritten. */
+export async function renameBranch(repoRoot: string, oldName: string, newName: string): Promise<void> {
+  const invalid = await validateBranchName(repoRoot, newName);
+  if (invalid || oldName.startsWith('-')) {
+    throw new GitError(invalid ?? `'${oldName}' is not a valid branch name.`);
+  }
+  await runWriteGit(repoRoot, ['branch', '-m', oldName, newName]);
+}
+
 interface LinearRebaseRangeResult {
   valid: boolean;
   error?: string;

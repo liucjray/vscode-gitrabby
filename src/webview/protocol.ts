@@ -57,6 +57,8 @@ export type WebviewToHostMessage =
   | { type: 'compareWithLocal'; repoId: string; oid: string }
   | { type: 'openLocalDiff'; repoId: string; commitOid: string; change: FileChange }
   | { type: 'createTag'; repoId: string; targetOid: string; name: string }
+  | { type: 'checkoutRef'; repoId: string; fullName: string }
+  | { type: 'renameBranch'; repoId: string; fullName: string }
   | { type: 'inspectSquash'; repoId: string; selectedOids: string[] }
   | {
       type: 'executeSquash';
@@ -107,6 +109,7 @@ export type HostToWebviewMessage =
   | { type: 'resetInspected'; repoId: string; inspection: ResetInspection }
   | { type: 'resetCompleted'; repoId: string; targetOid: string; mode: ResetMode }
   | { type: 'revealCommit'; oid: string; reload: boolean }
+  | { type: 'branchRenamed'; repoId: string; oldFullName: string; newFullName: string }
   | { type: 'stepFile'; direction: 1 | -1 }
   | { type: 'localCompareLoaded'; repoId: string; oid: string; changes: FileChange[] }
   | { type: 'tagResult'; repoId: string; result: SquashResult }

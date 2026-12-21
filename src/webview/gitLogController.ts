@@ -22,6 +22,9 @@ import {
   inspectSquashSelection,
   resetBranch,
   createTag,
+  checkoutRef,
+  renameBranch,
+  validateBranchName,
   revertCommits,
   squashCommits,
 } from '../git/writeService';
@@ -497,6 +500,63 @@ export class GitLogController implements vscode.Disposable {
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           this.post({ type: 'tagResult', repoId: msg.repoId, result: { status: 'error', message } });
+        }
+        break;
+      }
+
+      case 'checkoutRef': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        if (!repo) {
+          return;
+        }
+        try {
+          const name = await checkoutRef(repo.root, msg.fullName);
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage(`GitRabby: Checked out '${name}'.`);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
+        }
+        break;
+      }
+
+      case 'renameBranch': {
+        const repo = this.repos.find((r) => r.id === msg.repoId);
+        const oldName = /^refs\/heads\/(.+)$/.exec(msg.fullName)?.[1];
+        if (!repo || !oldName) {
+          return;
+        }
+        const newName = await vscode.window.showInputBox({
+          title: `Rename branch '${oldName}'`,
+          prompt: 'New branch name',
+          value: oldName,
+          valueSelection: [0, oldName.length],
+          validateInput: async (value) => {
+            const name = value.trim();
+            if (!name || name === oldName) {
+              return undefined;
+            }
+            return (await validateBranchName(repo.root, name)) ?? undefined;
+          },
+        });
+        const trimmed = newName?.trim();
+        if (!trimmed || trimmed === oldName) {
+          break;
+        }
+        try {
+          await renameBranch(repo.root, oldName, trimmed);
+          const newFullName = `refs/heads/${trimmed}`;
+          // Keep a branch filter pointing at the renamed branch.
+          this.lastFilter = {
+            ...this.lastFilter,
+            refs: this.lastFilter.refs?.map((r) => (r === msg.fullName ? newFullName : r)),
+          };
+          this.post({ type: 'branchRenamed', repoId: msg.repoId, oldFullName: msg.fullName, newFullName });
+          await this.loadRepoData(msg.repoId, this.lastFilter);
+          void vscode.window.showInformationMessage(`GitRabby: Renamed '${oldName}' to '${trimmed}'.`);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.post({ type: 'error', message });
         }
         break;
       }

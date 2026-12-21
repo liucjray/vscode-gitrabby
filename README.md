@@ -47,6 +47,7 @@ code --install-extension gitrabby-*.vsix --force
   - **Revert Commit...** (single, multi-commit, `--no-commit`, merge parent `-m`, and conflict recovery)
   - **Drop Commit...** (single or multi-commit with auto-stash and conflict recovery)
   - **Copy Revision Number**
+- **Branch Actions** (right-click a branch or tag in the left tree): **Checkout** (local branch, remote branch as a tracking branch, or tag as detached HEAD) and **Rename...** (local branches).
 - **Auto-Refresh**: Event-driven `.git` watcher (`HEAD`, `logs/`, `refs/`) with 400ms debouncing, visibility-aware deferred refresh, and optional interval polling.
 - **WSL & Remote Ready**: Works seamlessly in both local VS Code and Windows VS Code + WSL Remote (`extensionKind: ["workspace", "ui"]`).
 
