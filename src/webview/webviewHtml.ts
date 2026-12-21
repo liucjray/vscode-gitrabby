@@ -1632,6 +1632,7 @@ ${commitStyles}  </style>
         details: null,
         multiDetails: null,
         localCompareOid: null,
+        pendingRevealOid: null,
         changes: [],
         activeParentOid: undefined,
         filesViewMode: 'tree',
@@ -1753,6 +1754,19 @@ ${commitStyles}  </style>
 
       function laneColor(index) {
         return LANE_COLORS[index % LANE_COLORS.length];
+      }
+
+      // Selects a commit requested from outside (e.g. from Git Blame).
+      function applyReveal() {
+        const oid = state.pendingRevealOid;
+        if (!oid) return;
+        state.pendingRevealOid = null;
+        const index = state.commits.findIndex((c) => c.oid === oid);
+        if (index >= 0) {
+          selectCommitByIndex(index);
+        } else {
+          showError('Commit ' + oid.slice(0, 7) + ' is not in the loaded history (history limit or active filters).');
+        }
       }
 
       function showError(msg) {
@@ -3423,6 +3437,7 @@ ${commitStyles}  </style>
                 if (compareOid && compareOid === state.selectedOid) {
                   requestLocalCompare(compareOid);
                 }
+                applyReveal();
               } else {
                 state.selectedOid = null;
                 state.selectedOids = [];
@@ -3476,6 +3491,11 @@ ${commitStyles}  </style>
             if (msg.repoId === state.activeRepoId) {
               closeResetModal();
             }
+            break;
+          case 'revealCommit':
+            state.pendingRevealOid = msg.oid;
+            // A repository switch is followed by a fresh log, which applies it.
+            if (!msg.reload) applyReveal();
             break;
           case 'stepFile': {
             const order = Array.from(el.filesList.querySelectorAll('.file-row'))

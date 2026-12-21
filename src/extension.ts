@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { registerBlame } from './blameAnnotations';
 import { registerDiffNavigation } from './diffNavigation';
 import { GitLogPanelManager, registerCommands } from './commands/registerCommands';
 import {
@@ -26,6 +27,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   registerCommands(context, panelManager, viewProvider);
   registerDiffNavigation(context);
+  registerBlame(context);
 }
 
 export function deactivate(): void {

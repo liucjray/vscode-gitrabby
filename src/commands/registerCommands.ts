@@ -25,6 +25,7 @@ export class GitLogPanelManager implements vscode.Disposable {
     );
 
     const controller = new GitLogController();
+    controller.kind = 'panel';
     controller.attachWebview(panel.webview);
     controller.setVisible(panel.visible);
 
@@ -64,13 +65,14 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('gitrabby.open', async () => {
       const cfg = vscode.workspace.getConfiguration('gitrabby');
-      const location = cfg.get<string>('openLocation') ?? 'editor';
+      const location = cfg.get<string>('openLocation') ?? 'panel';
       if (location === 'panel') {
         await vscode.commands.executeCommand('gitrabby.logView.focus');
       } else {
         panelManager.openOrReveal(context.extensionUri);
       }
     }),
+    vscode.commands.registerCommand('gitrabby.focusEditorPanel', () => panelManager.openOrReveal(context.extensionUri)),
     vscode.commands.registerCommand('gitrabby.focusPanel', async () => {
       await vscode.commands.executeCommand('gitrabby.logView.focus');
     }),

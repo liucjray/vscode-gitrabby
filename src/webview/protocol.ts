@@ -106,6 +106,7 @@ export type HostToWebviewMessage =
   | { type: 'operationState'; repoId: string; state: OperationState }
   | { type: 'resetInspected'; repoId: string; inspection: ResetInspection }
   | { type: 'resetCompleted'; repoId: string; targetOid: string; mode: ResetMode }
+  | { type: 'revealCommit'; oid: string; reload: boolean }
   | { type: 'stepFile'; direction: 1 | -1 }
   | { type: 'localCompareLoaded'; repoId: string; oid: string; changes: FileChange[] }
   | { type: 'tagResult'; repoId: string; result: SquashResult }

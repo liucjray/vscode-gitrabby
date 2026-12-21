@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { CommitSession } from './commitController';
 import { diffOpened, setFileStepper } from '../diffNavigation';
@@ -27,7 +28,46 @@ import {
 import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
 import { createNonce, renderWebviewHtml } from './webviewHtml';
 
+const controllers = new Set<GitLogController>();
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Selects a commit in a Git Log that is already open, preferring the one on
+ * screen. A new Log is only opened when none exists.
+ */
+export async function revealCommitInLog(oid: string, repoRoot: string): Promise<void> {
+  const choose = () => {
+    const all = [...controllers];
+    return all.find((c) => c.visible) ?? all.find((c) => c.kind === 'view') ?? all[0];
+  };
+
+  let target = choose();
+  if (target) {
+    await vscode.commands.executeCommand(
+      target.kind === 'view' ? 'gitrabby.logView.focus' : 'gitrabby.focusEditorPanel',
+    );
+  } else {
+    await vscode.commands.executeCommand('gitrabby.open');
+    for (let i = 0; i < 30 && !choose(); i += 1) {
+      await pause(100);
+    }
+    target = choose();
+  }
+  for (let i = 0; i < 30 && target && !target.ready; i += 1) {
+    await pause(100);
+  }
+  await target?.revealCommit(oid, repoRoot);
+}
+
 export class GitLogController implements vscode.Disposable {
+  public ready = false;
+  /** Where this Log lives: the bottom panel view or an editor tab. */
+  public kind: 'view' | 'panel' = 'view';
+
+  public get visible(): boolean {
+    return this.isVisible;
+  }
   private commitSession: CommitSession | null = null;
   private readonly disposables: vscode.Disposable[] = [];
   private repos: RepoInfo[] = [];
@@ -40,7 +80,21 @@ export class GitLogController implements vscode.Disposable {
   private refreshInFlight = false;
   private refreshQueued = false;
 
+  public async revealCommit(oid: string, repoRoot: string): Promise<void> {
+    const target = this.repos.find((r) => path.resolve(r.root) === path.resolve(repoRoot));
+    const reload = !!target && target.id !== this.activeRepoId;
+    if (target && reload) {
+      this.activeRepoId = target.id;
+      this.lastFilter = {};
+    }
+    this.post({ type: 'revealCommit', oid, reload });
+    if (reload) {
+      await this.initializeRepos(true);
+    }
+  }
+
   public attachWebview(webview: vscode.Webview): void {
+    controllers.add(this);
     this.webview = webview;
     webview.options = {
       enableScripts: true,
@@ -179,6 +233,7 @@ export class GitLogController implements vscode.Disposable {
         message: 'No Git repository found in the current workspace.',
       });
     }
+    this.ready = true;
   }
 
   private async loadRepoData(repoId: string, filter: LogFilter): Promise<void> {
@@ -632,6 +687,7 @@ export class GitLogController implements vscode.Disposable {
   }
 
   public dispose(): void {
+    controllers.delete(this);
     setFileStepper(null);
     this.watcher?.dispose();
     this.watcher = null;
@@ -648,6 +704,7 @@ export class GitLogViewProvider implements vscode.WebviewViewProvider {
   public resolveWebviewView(webviewView: vscode.WebviewView): void {
     this.controller?.dispose();
     this.controller = new GitLogController();
+    this.controller.kind = 'view';
     this.controller.attachWebview(webviewView.webview);
     this.controller.setVisible(webviewView.visible);
 

@@ -54,6 +54,18 @@
       {
         "command": "gitrabby.closeDiff",
         "title": "GitRabby: Close Diff"
+      },
+      {
+        "command": "gitrabby.annotateBlame",
+        "title": "GitRabby: Annotate with Git Blame"
+      },
+      {
+        "command": "gitrabby.closeBlame",
+        "title": "GitRabby: Close Git Blame Annotations"
+      },
+      {
+        "command": "gitrabby.showCommitInLog",
+        "title": "GitRabby: Show Commit in Git Log"
       }
     ],
     "keybindings": [
@@ -115,6 +127,54 @@
           "when": "view == gitrabby.logView",
           "group": "navigation"
         }
+      ],
+      "editor/lineNumber/context": [
+        {
+          "command": "gitrabby.annotateBlame",
+          "when": "!gitrabby.blameActive",
+          "group": "1_blame"
+        },
+        {
+          "command": "gitrabby.closeBlame",
+          "when": "gitrabby.blameActive",
+          "group": "1_blame"
+        },
+        {
+          "command": "gitrabby.showCommitInLog",
+          "when": "resourceScheme == file && gitrabby.blameActive",
+          "group": "1_gitrabby"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "gitrabby.annotateBlame",
+          "when": "editorTextFocus && !gitrabby.blameActive"
+        },
+        {
+          "command": "gitrabby.closeBlame",
+          "when": "gitrabby.blameActive"
+        },
+        {
+          "command": "gitrabby.showCommitInLog",
+          "when": "gitrabby.blameActive"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "gitrabby.annotateBlame",
+          "when": "resourceScheme == file && !gitrabby.blameActive",
+          "group": "1_gitrabby"
+        },
+        {
+          "command": "gitrabby.closeBlame",
+          "when": "resourceScheme == file && gitrabby.blameActive",
+          "group": "1_gitrabby"
+        },
+        {
+          "command": "gitrabby.showCommitInLog",
+          "when": "resourceScheme == file && gitrabby.blameActive",
+          "group": "1_gitrabby"
+        }
       ]
     },
     "configuration": {
@@ -133,8 +193,8 @@
             "editor",
             "panel"
           ],
-          "default": "editor",
-          "description": "Where to open Git Log when running GitRabby: Open Git Log."
+          "default": "panel",
+          "description": "Where to open Git Log when running GitRabby: Open Git Log: the bottom panel (default) or an editor tab."
         },
         "gitrabby.autoRefresh": {
           "type": "boolean",

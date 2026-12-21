@@ -4,6 +4,10 @@ The GitRabby panel has two tabs: **Log**, and **Commit**, a PhpStorm-style commi
 
 High-density Git Log, multi-lane commit graph, and side-by-side diff viewer for VS Code inspired by PhpStorm's Git tool window.
 
+## Git Blame
+
+Right-click the line-number area (or the editor) and choose **Annotate with Git Blame**. Each line gets a coloured "date author" label, newest commits in green and oldest in red. Hover a label for the commit message and a **Show in GitRabby Log** link that selects the commit in the Git Log that is already open. Choose **Close Git Blame Annotations** to remove them.
+
 ## Diff Shortcuts
 
 In a diff opened by GitRabby: `Esc` closes it, `F7` / `Shift+F7` go to the next / previous difference and continue into the next / previous file, wrapping around from the last file to the first.
@@ -55,7 +59,7 @@ code --install-extension gitrabby-*.vsix --force
 
 ### Settings
 
-- `gitrabby.openLocation` (`"editor"` | `"panel"`, default `"editor"`): Where to open Git Log when running **GitRabby: Open Git Log**.
+- `gitrabby.openLocation` (`"panel"` | `"editor"`, default `"panel"`): Where to open Git Log when running **GitRabby: Open Git Log**.
 - `gitrabby.historyLimit` (`number`, default `1000`): Maximum number of commits to load per query (`50`–`20000`).
 - `gitrabby.autoRefresh` (`boolean`, default `true`): Automatically refresh Git Log when commits, branches, or refs change in `.git`.
 - `gitrabby.autoRefreshIntervalSeconds` (`number`, default `0`): Optional periodic refresh interval in seconds (`0` disables polling).
