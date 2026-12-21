@@ -141,7 +141,7 @@
         },
         {
           "command": "gitrabby.showCommitInLog",
-          "when": "resourceScheme == file && gitrabby.blameActive",
+          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
           "group": "1_gitrabby"
         }
       ],
@@ -162,17 +162,17 @@
       "editor/context": [
         {
           "command": "gitrabby.annotateBlame",
-          "when": "resourceScheme == file && !gitrabby.blameActive",
+          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && !gitrabby.blameActive",
           "group": "1_gitrabby"
         },
         {
           "command": "gitrabby.closeBlame",
-          "when": "resourceScheme == file && gitrabby.blameActive",
+          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
           "group": "1_gitrabby"
         },
         {
           "command": "gitrabby.showCommitInLog",
-          "when": "resourceScheme == file && gitrabby.blameActive",
+          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
           "group": "1_gitrabby"
         }
       ]

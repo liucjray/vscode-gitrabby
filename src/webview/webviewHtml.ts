@@ -1633,6 +1633,7 @@ ${commitStyles}  </style>
         multiDetails: null,
         localCompareOid: null,
         pendingRevealOid: null,
+        revealRetried: false,
         changes: [],
         activeParentOid: undefined,
         filesViewMode: 'tree',
@@ -1760,13 +1761,34 @@ ${commitStyles}  </style>
       function applyReveal() {
         const oid = state.pendingRevealOid;
         if (!oid) return;
-        state.pendingRevealOid = null;
         const index = state.commits.findIndex((c) => c.oid === oid);
         if (index >= 0) {
+          state.pendingRevealOid = null;
+          state.revealRetried = false;
           selectCommitByIndex(index);
-        } else {
-          showError('Commit ' + oid.slice(0, 7) + ' is not in the loaded history (history limit or active filters).');
+          return;
         }
+        if (!state.revealRetried && state.activeRepoId) {
+          // Not in the loaded page or hidden by a filter: drop the filters and
+          // load the deepest history once before giving up.
+          state.revealRetried = true;
+          state.filter.search = '';
+          state.filter.since = '';
+          state.filter.sinceLabel = 'All';
+          state.filter.refs = [];
+          state.filter.author = '';
+          el.searchInput.value = '';
+          updateFilterPills();
+          vscode.postMessage({
+            type: 'loadLog',
+            repoId: state.activeRepoId,
+            filter: { search: '', regex: state.filter.regex, matchCase: state.filter.matchCase, since: '', refs: [], author: '', limit: 20000 }
+          });
+          return;
+        }
+        state.pendingRevealOid = null;
+        state.revealRetried = false;
+        showError('Commit ' + oid.slice(0, 7) + ' was not found in this repository history.');
       }
 
       function showError(msg) {

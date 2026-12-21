@@ -1,8 +1,9 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { formatDate, heatColor, heatPositions, label, lineHeightPx } from './blameFormat';
-import { blameFile, BlameLine } from './git/blameService';
+import { blameAtRevision, blameFile, BlameLine } from './git/blameService';
 import { getRepoRoot } from './git/gitRunner';
+import { GIT_READONLY_SCHEME } from './providers/readonlyUri';
 import { revealCommitInLog } from './webview/gitLogController';
 
 const ACTIVE_KEY = 'gitrabby.blameActive';
@@ -10,6 +11,8 @@ const SHOW_COMMAND = 'gitrabby.showCommitInLog';
 
 /** Decoration types per annotated editor, so closing is just disposing them. */
 const annotated = new Map<string, vscode.TextEditorDecorationType[]>();
+/** Editor instances that currently carry the decorations (a reopened tab is a new instance). */
+const decorated = new WeakSet<vscode.TextEditor>();
 const cache = new Map<string, { lines: BlameLine[]; repoRoot: string }>();
 
 function clear(key: string): void {
@@ -20,7 +23,12 @@ function clear(key: string): void {
 
 function updateContext(): void {
   const editor = vscode.window.activeTextEditor;
-  const active = !!editor && annotated.has(editor.document.uri.toString());
+  // In a diff the focused side may be a read-only copy; the file side counts too.
+  const active =
+    !!editor &&
+    (annotated.has(editor.document.uri.toString()) ||
+      (editor.document.uri.scheme !== 'file' && editor.document.uri.scheme !== GIT_READONLY_SCHEME &&
+        vscode.window.visibleTextEditors.some((e) => annotated.has(e.document.uri.toString()))));
   void vscode.commands.executeCommand('setContext', ACTIVE_KEY, active);
 }
 
@@ -50,6 +58,9 @@ function render(editor: vscode.TextEditor, lines: BlameLine[], repoRoot: string)
   lines.forEach((l) => byCommit.set(l.oid, [...(byCommit.get(l.oid) ?? []), l]));
 
   const types: vscode.TextEditorDecorationType[] = [];
+  // Split views of the same file share the annotation.
+  const targets = vscode.window.visibleTextEditors.filter((e) => e.document.uri.toString() === key);
+  if (!targets.includes(editor)) targets.push(editor);
   for (const [oid, group] of byCommit) {
     const type = vscode.window.createTextEditorDecorationType({
       before: {
@@ -63,19 +74,62 @@ function render(editor: vscode.TextEditor, lines: BlameLine[], repoRoot: string)
     });
     types.push(type);
     const message = hover(group[0], repoRoot);
-    editor.setDecorations(
-      type,
-      group
-        .filter((l) => l.line < editor.document.lineCount)
-        .map((l) => ({ range: new vscode.Range(l.line, 0, l.line, 0), hoverMessage: message })),
-    );
+    const options = group
+      .filter((l) => l.line < editor.document.lineCount)
+      .map((l) => ({ range: new vscode.Range(l.line, 0, l.line, 0), hoverMessage: message }));
+    for (const target of targets) {
+      target.setDecorations(type, options);
+    }
   }
+  targets.forEach((target) => decorated.add(target));
   annotated.set(key, types);
   cache.set(key, { lines, repoRoot });
   updateContext();
 }
 
+/** The editor a menu command was invoked on: the file URI it passes, else the focused one. */
+function targetEditor(uri?: unknown): vscode.TextEditor | undefined {
+  if (uri instanceof vscode.Uri) {
+    const key = uri.toString();
+    const match = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === key);
+    if (match) {
+      return match;
+    }
+  }
+  const active = vscode.window.activeTextEditor;
+  if (active && (active.document.uri.scheme === 'file' || active.document.uri.scheme === GIT_READONLY_SCHEME)) {
+    return active;
+  }
+  return (
+    vscode.window.visibleTextEditors.find((e) => annotated.has(e.document.uri.toString())) ??
+    vscode.window.visibleTextEditors.find((e) => e.document.uri.scheme === 'file') ??
+    active
+  );
+}
+
+/** A side of a commit diff: blame the file as it was at that commit. */
+async function annotateRevision(editor: vscode.TextEditor): Promise<void> {
+  const query = new URLSearchParams(editor.document.uri.query);
+  const repoRoot = query.get('repo');
+  const revision = query.get('rev');
+  const relPath = query.get('path');
+  if (!repoRoot || !revision || !relPath || /^0+$/.test(query.get('oid') ?? '0')) {
+    void vscode.window.showInformationMessage('GitRabby: there is no file version to annotate on this side.');
+    return;
+  }
+  try {
+    render(editor, await blameAtRevision(repoRoot, revision, relPath.replace(/^\/+/, '')), repoRoot);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    void vscode.window.showWarningMessage(`GitRabby: cannot annotate this file. ${message}`);
+  }
+}
+
 async function annotate(editor: vscode.TextEditor | undefined): Promise<void> {
+  if (editor?.document.uri.scheme === GIT_READONLY_SCHEME) {
+    await annotateRevision(editor);
+    return;
+  }
   if (!editor || editor.document.uri.scheme !== 'file') {
     void vscode.window.showInformationMessage('GitRabby: open a file on disk to annotate it.');
     return;
@@ -90,37 +144,58 @@ async function annotate(editor: vscode.TextEditor | undefined): Promise<void> {
   }
 }
 
-async function showCommit(oid?: string, repoRoot?: string): Promise<void> {
+async function showCommit(oidArg?: unknown, rootArg?: unknown): Promise<void> {
+  let oid = typeof oidArg === 'string' ? oidArg : undefined;
+  let repoRoot = typeof rootArg === 'string' ? rootArg : undefined;
+  // The editor context menu passes the file URI as the first argument; only the
+  // hover link passes a commit id and repository root.
   if (!oid || !repoRoot) {
-    // From the menu: use the commit of the line under the cursor.
-    const editor = vscode.window.activeTextEditor;
+    // From the menu: use the commit of the line under the cursor. In a diff the
+    // active editor can be the plain side, so fall back to any annotated editor.
+    const candidates = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].filter(
+      (e): e is vscode.TextEditor => !!e && cache.has(e.document.uri.toString()),
+    );
+    const editor = candidates[0];
     const entry = editor && cache.get(editor.document.uri.toString());
     const line = entry?.lines.find((l) => l.line === editor!.selection.active.line);
-    if (!entry || !line) {
+    if (!editor || !entry || !line) {
+      void vscode.window.showInformationMessage('GitRabby: place the cursor on an annotated line first.');
       return;
     }
-    oid = line.oid;
-    repoRoot = entry.repoRoot;
     if (line.uncommitted) {
       void vscode.window.showInformationMessage('GitRabby: this line is not committed yet.');
       return;
     }
+    oid = line.oid;
+    repoRoot = entry.repoRoot;
   }
-  await revealCommitInLog(oid, repoRoot);
+  try {
+    await revealCommitInLog(oid, repoRoot);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    void vscode.window.showWarningMessage(`GitRabby: cannot show the commit in the Log. ${message}`);
+  }
 }
 
 export function registerBlame(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(SHOW_COMMAND, showCommit),
-    vscode.commands.registerCommand('gitrabby.annotateBlame', () => annotate(vscode.window.activeTextEditor)),
-    vscode.commands.registerCommand('gitrabby.closeBlame', () => {
-      const editor = vscode.window.activeTextEditor;
+    vscode.commands.registerCommand('gitrabby.annotateBlame', (uri?: unknown) => annotate(targetEditor(uri))),
+    vscode.commands.registerCommand('gitrabby.closeBlame', (uri?: unknown) => {
+      const editor = targetEditor(uri);
       if (editor) {
         clear(editor.document.uri.toString());
         updateContext();
       }
     }),
     vscode.window.onDidChangeActiveTextEditor(updateContext),
+    // A file that was replaced by another tab (e.g. a commit diff) comes back as a
+    // new editor instance without decorations, so annotate it again.
+    vscode.window.onDidChangeVisibleTextEditors((editors) => {
+      editors
+        .filter((e) => annotated.has(e.document.uri.toString()) && !decorated.has(e))
+        .forEach((e) => void annotate(e));
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('editor.lineHeight') || e.affectsConfiguration('editor.fontSize')) {
         vscode.window.visibleTextEditors
@@ -135,7 +210,6 @@ export function registerBlame(context: vscode.ExtensionContext): void {
         void annotate(editor);
       }
     }),
-    vscode.workspace.onDidCloseTextDocument((doc) => clear(doc.uri.toString())),
     { dispose: () => Array.from(annotated.keys()).forEach(clear) },
   );
   updateContext();

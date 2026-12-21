@@ -86,3 +86,10 @@ export async function blameFile(filePath: string, contents?: string): Promise<Bl
     }
   }
 }
+
+/** Blames a file as it was at `revision` (used for the read-only sides of a commit diff). */
+export async function blameAtRevision(repoRoot: string, revision: string, relPath: string): Promise<BlameLine[]> {
+  return parseBlame(
+    await runGitText(repoRoot, ['blame', '--porcelain', revision, '--', relPath], { maxBuffer: 256 * 1024 * 1024 }),
+  );
+}
