@@ -2817,6 +2817,7 @@ ${commitStyles}  </style>
         el.ctxDropBtn.disabled = count < 1;
         el.ctxDropBtn.textContent = count >= 2 ? 'Drop ' + count + ' Commits...' : 'Drop Commit...';
         el.ctxCopyHashBtn.disabled = count < 1;
+        el.ctxCopyHashBtn.textContent = count >= 2 ? 'Copy ' + count + ' Revision Numbers' : 'Copy Revision Number';
 
         el.commitContextMenu.classList.add('visible');
         const menuRect = el.commitContextMenu.getBoundingClientRect();
@@ -3135,9 +3136,13 @@ ${commitStyles}  </style>
 
       el.ctxCopyHashBtn.addEventListener('click', () => {
         hideContextMenu();
-        const targetOid = state.selectedOid || state.selectedOids[0];
-        if (targetOid) {
-          vscode.postMessage({ type: 'copyToClipboard', text: targetOid });
+        // Copy every selected commit, one per line, in the order shown in the list.
+        const position = new Map(state.commits.map((c, i) => [c.oid, i]));
+        const oids = (state.selectedOids.length ? state.selectedOids : [state.selectedOid])
+          .filter(Boolean)
+          .sort((x, y) => (position.get(x) ?? 0) - (position.get(y) ?? 0));
+        if (oids.length) {
+          vscode.postMessage({ type: 'copyToClipboard', text: oids.join('\\n') });
         }
       });
 
