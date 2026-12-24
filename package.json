@@ -131,28 +131,28 @@
       "editor/lineNumber/context": [
         {
           "command": "gitrabby.annotateBlame",
-          "when": "!gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_blame"
         },
         {
           "command": "gitrabby.closeBlame",
-          "when": "gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_blame"
         },
         {
           "command": "gitrabby.showCommitInLog",
-          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_gitrabby"
         }
       ],
       "commandPalette": [
         {
           "command": "gitrabby.annotateBlame",
-          "when": "editorTextFocus && !gitrabby.blameActive"
+          "when": "editorTextFocus"
         },
         {
           "command": "gitrabby.closeBlame",
-          "when": "gitrabby.blameActive"
+          "when": "editorTextFocus"
         },
         {
           "command": "gitrabby.showCommitInLog",
@@ -162,17 +162,17 @@
       "editor/context": [
         {
           "command": "gitrabby.annotateBlame",
-          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && !gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_gitrabby"
         },
         {
           "command": "gitrabby.closeBlame",
-          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_gitrabby"
         },
         {
           "command": "gitrabby.showCommitInLog",
-          "when": "(resourceScheme == file || resourceScheme == gitrabby-readonly) && gitrabby.blameActive",
+          "when": "resourceScheme == file || resourceScheme == gitrabby-readonly",
           "group": "1_gitrabby"
         }
       ]

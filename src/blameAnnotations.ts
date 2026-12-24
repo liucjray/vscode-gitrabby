@@ -88,15 +88,21 @@ function render(editor: vscode.TextEditor, lines: BlameLine[], repoRoot: string)
 }
 
 /** The editor a menu command was invoked on: the file URI it passes, else the focused one. */
-function targetEditor(uri?: unknown): vscode.TextEditor | undefined {
+function targetEditor(arg?: unknown): vscode.TextEditor | undefined {
+  // The editor menu passes the file URI; the line-number menu passes { uri, lineNumber }.
+  const uri = arg instanceof vscode.Uri ? arg : (arg as { uri?: unknown } | undefined)?.uri;
+  const active = vscode.window.activeTextEditor;
   if (uri instanceof vscode.Uri) {
     const key = uri.toString();
+    // With the same file in two panes, the focused one is the one that was clicked.
+    if (active && active.document.uri.toString() === key) {
+      return active;
+    }
     const match = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === key);
     if (match) {
       return match;
     }
   }
-  const active = vscode.window.activeTextEditor;
   if (active && (active.document.uri.scheme === 'file' || active.document.uri.scheme === GIT_READONLY_SCHEME)) {
     return active;
   }
@@ -175,6 +181,15 @@ async function annotate(editor: vscode.TextEditor | undefined, quiet = false): P
   }
 }
 
+function close(editor: vscode.TextEditor): void {
+  clear(editor.document.uri.toString());
+  const partner = otherDiffSide(editor);
+  if (partner) {
+    clear(partner.document.uri.toString());
+  }
+  updateContext();
+}
+
 async function showCommit(oidArg?: unknown, rootArg?: unknown): Promise<void> {
   let oid = typeof oidArg === 'string' ? oidArg : undefined;
   let repoRoot = typeof rootArg === 'string' ? rootArg : undefined;
@@ -211,16 +226,14 @@ async function showCommit(oidArg?: unknown, rootArg?: unknown): Promise<void> {
 export function registerBlame(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(SHOW_COMMAND, showCommit),
-    vscode.commands.registerCommand('gitrabby.annotateBlame', (uri?: unknown) => annotateWithPartner(targetEditor(uri))),
+    // Both menu items are always shown and act on the editor that was right-clicked, so
+    // they cannot depend on a context key: it follows the focused editor and with
+    // several editors open it can still describe the previous one when the menu opens.
+    vscode.commands.registerCommand('gitrabby.annotateBlame', (arg?: unknown) => annotateWithPartner(targetEditor(arg))),
     vscode.commands.registerCommand('gitrabby.closeBlame', (uri?: unknown) => {
       const editor = targetEditor(uri);
       if (editor) {
-        clear(editor.document.uri.toString());
-        const partner = otherDiffSide(editor);
-        if (partner) {
-          clear(partner.document.uri.toString());
-        }
-        updateContext();
+        close(editor);
       }
     }),
     vscode.window.onDidChangeActiveTextEditor(updateContext),
